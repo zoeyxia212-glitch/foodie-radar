@@ -21,7 +21,7 @@ public class Review
     public ReviewSource Source { get; set; }
     public string Author { get; set; } = "";
 
-    /// <summary>Where the reviewer is from, e.g. "四川", "日本", "新西兰".</summary>
+    /// <summary>Where the reviewer is from, e.g. "Sichuan", "Japan", "New Zealand".</summary>
     public string ReviewerOrigin { get; set; } = "";
 
     public int Rating { get; set; }
@@ -34,6 +34,9 @@ public class Review
     public List<string> RecommendedDishes { get; set; } = new();
     public List<string> AvoidDishes { get; set; } = new();
     public List<string> Tastes { get; set; } = new();
+
+    /// <summary>"Good for" tags picked by the reviewer. See <see cref="CuisineCatalog.Occasions"/>.</summary>
+    public List<string> Occasions { get; set; } = new();
 
     /// <summary>0-5, null if the reviewer didn't say.</summary>
     public int? SpiceRating { get; set; }

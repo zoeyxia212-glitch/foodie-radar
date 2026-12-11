@@ -7,6 +7,12 @@ public class RestaurantQuery
     public string[]? Cuisines { get; set; }
     public string[]? Tastes { get; set; }
     public string[]? Areas { get; set; }
+
+    /// <summary>"Good for" tags; a restaurant must have all of them.</summary>
+    public string[]? Occasions { get; set; }
+
+    /// <summary>Only the logged-in user's "want to try" list. Requires a token.</summary>
+    public bool SavedOnly { get; set; }
     public int MinSpice { get; set; }
 
     /// <summary>Only return restaurants that have at least one native reviewer.</summary>
@@ -58,7 +64,10 @@ public record RestaurantSummaryDto(
     bool IsDemo,
     double? Latitude,
     double? Longitude,
-    double? DistanceKm);
+    double? DistanceKm,
+    List<string> Occasions,
+    // Average rating per review source, e.g. { "Google": 3.8, "Reddit": 4.5 }
+    Dictionary<string, double> SourceRatings);
 
 public record ReviewDto(
     int Id,
@@ -77,7 +86,8 @@ public record ReviewDto(
     int HelpfulCount,
     bool VotedByMe,
     bool IsMine,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    List<string> Occasions);
 
 public record RestaurantDetailDto(
     RestaurantSummaryDto Restaurant,
@@ -97,10 +107,12 @@ public record CreateReviewRequest(
     List<string>? AvoidDishes = null,
     List<string>? Tastes = null,
     int? SpiceRating = null,
-    int? PriceLevel = null);
+    int? PriceLevel = null,
+    List<string>? Occasions = null);
 
 public record MetaDto(
     IEnumerable<CuisineInfo> Cuisines,
     IEnumerable<string> Tastes,
     IEnumerable<string> Areas,
-    IEnumerable<string> Origins);
+    IEnumerable<string> Origins,
+    IEnumerable<string> Occasions);

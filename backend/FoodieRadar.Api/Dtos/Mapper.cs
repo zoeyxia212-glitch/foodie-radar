@@ -17,6 +17,10 @@ public static class Mapper
             .GroupBy(v => v.Source.ToString())
             .ToDictionary(g => g.Key, g => g.Count());
 
+        var sourceRatings = r.Reviews
+            .GroupBy(v => v.Source.ToString())
+            .ToDictionary(g => g.Key, g => Math.Round(g.Average(v => v.Rating), 1));
+
         double? distance = fromLat is not null && fromLon is not null && r.Latitude is not null && r.Longitude is not null
             ? Math.Round(Geo.DistanceKm(fromLat.Value, fromLon.Value, r.Latitude.Value, r.Longitude.Value), 1)
             : null;
@@ -45,7 +49,9 @@ public static class Mapper
             r.IsDemo,
             r.Latitude,
             r.Longitude,
-            distance);
+            distance,
+            r.Occasions,
+            sourceRatings);
     }
 
     public static RestaurantDetailDto ToDetail(Restaurant r, int? userId, ISet<int> votedReviewIds) => new(
@@ -78,7 +84,8 @@ public static class Mapper
         v.HelpfulCount,
         votedByMe,
         userId is not null && v.UserId == userId,
-        v.CreatedAt);
+        v.CreatedAt,
+        v.Occasions);
 }
 
 public static class Geo

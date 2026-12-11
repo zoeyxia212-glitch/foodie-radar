@@ -32,6 +32,9 @@ public class Restaurant
     public List<string> MustOrder { get; set; } = new();
     public List<string> Avoid { get; set; } = new();
 
+    /// <summary>"Good for" tags aggregated from reviews, e.g. "Date night".</summary>
+    public List<string> Occasions { get; set; } = new();
+
     public string Summary { get; set; } = "";
     public string AiVerdict { get; set; } = "";
 

@@ -1,4 +1,4 @@
-# 吃货雷达 Foodie Radar
+# Foodie Radar
 
 Multi-source restaurant review aggregator with filters by cuisine/country, taste, spice level, area, and an **"only native reviewers"** authenticity score.
 
@@ -8,6 +8,29 @@ Multi-source restaurant review aggregator with filters by cuisine/country, taste
 - **Deploy:** Docker Compose (postgres + api + nginx), GitHub Actions CI
 
 > All restaurants and reviews in the seed data are fictional.
+
+## Features
+
+- Filter by cuisine/country, taste, minimum spice, area and **"good for"** (date night, groups, late night, cheap eats…)
+- **Native-reviewer score** next to the overall score
+- **Rating per source**: see how Google, RedNote, Reddit and on-site reviewers each rate a place
+- **Want-to-try list**: tap ♡ on any restaurant, then filter to "My want-to-try list"
+- Structured reviews: dishes to order / skip, taste, spice, price, "good for" tags; these roll up into the restaurant profile
+- Map view, "near me" sorting, helpful votes
+
+### Ideas borrowed from similar products
+
+| Product | Idea | Status |
+| --- | --- | --- |
+| Starved.io | Situational tags such as "date night" or "cash only" | Done ("good for" tags) |
+| Dinespotting, Ripe Apples | Show each review site's rating side by side | Done (rating per source) |
+| Beli | Saved "want to try" list | Done |
+| Beli | Taste profile and "match score" with reviewers like you | Next |
+| Yulp | Restaurant owners can reply to reviews | Next |
+| Food review apps | Dish photos on reviews | Next (needs file storage) |
+
+API additions: `GET /api/restaurants?occasions=Date%20night&savedOnly=true`,
+`GET /api/me/saved`, `PUT /api/me/saved/{id}`, `DELETE /api/me/saved/{id}`.
 
 ## Option A: Docker (PostgreSQL, closest to production)
 
@@ -57,6 +80,29 @@ The SQLite file `foodie.db` is created and seeded on first run. Delete it to res
 To run the API locally against Postgres instead: uncomment the `db` port in `docker-compose.yml`,
 `docker compose up db`, then set `Database__Provider=Postgres` and
 `ConnectionStrings__Default=Host=localhost;Database=foodie;Username=foodie;Password=<yours>`.
+
+## Tests
+
+```bash
+# Backend: unit tests + API integration tests (in-memory server, throwaway SQLite DB)
+cd backend
+dotnet test FoodieRadar.Api.Tests
+
+# Frontend: Vitest + Testing Library
+cd frontend
+npm test
+```
+
+| Suite | Covers |
+|---|---|
+| `Unit/RestaurantAggregatorTests` | must-order / avoid logic, taste threshold, spice & price averaging, verdict text, curated rows untouched |
+| `Unit/CatalogAndGeoTests` | native-origin matching, Auckland region bucketing, distance, keyword highlighting |
+| `Integration/ApiTests` | health, meta, paging, filters, 404, login required, one review per user, no self-voting, one vote per user, validation |
+| `frontend/src/**/*.test.ts(x)` | formatting helpers, `<Highlighted>` (incl. regex characters), query-string building, error messages |
+
+GitHub Actions runs all of these on every push to `main`/`dev` and on every pull request.
+To block merging until they pass: **Settings → Branches → Add rule** for `main` and `dev`, tick
+*Require status checks to pass*, and select **Backend tests**, **Frontend tests** and **Docker build**.
 
 ## Import real Auckland restaurants (free, OpenStreetMap)
 
@@ -123,7 +169,7 @@ frontend/src
 ## Map and "near me"
 
 - List / map toggle. The map uses Leaflet with OpenStreetMap tiles (lazy-loaded), coloured by score.
-- "📍 附近" asks the browser for your location and sorts by distance (`sort=distance&lat=&lon=`).
+- "📍 Near me" asks the browser for your location and sorts by distance (`sort=distance&lat=&lon=`).
 - OSM's public tile server is fine for development; switch to a tile provider before real traffic.
 
 ## How the restaurant profile is built
@@ -134,11 +180,11 @@ frontend/src
 - **Must-order / avoid**: dishes recommended more often than flagged, and vice versa
 - **Taste tags**: tags picked by at least 30% of reviewers who picked any
 - **Spice / price**: rounded average of reviewers' input
-- **Summary and verdict**: rule-based text (e.g. native reviewers rate it 0.5+ higher than everyone → "差评多半是本地人不习惯这个口味"). Replace with an LLM later.
+- **Summary and verdict**: rule-based text (e.g. native reviewers rate it 0.5+ higher than everyone → "low scores are probably locals not used to the flavour"). Replace with an LLM later.
 
 ## How "native" scoring works
 
-Each cuisine in `CuisineCatalog` lists its native reviewer origins (e.g. 川菜 → 四川, 重庆, 中国).
+Each cuisine in `CuisineCatalog` lists its native reviewer origins (e.g. Sichuan → Sichuan, Chongqing, China).
 `NativeRating` is the average rating from reviews whose `ReviewerOrigin` is in that list; `OverallRating` uses every review.
 
 ## Next steps
