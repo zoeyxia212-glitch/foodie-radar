@@ -43,7 +43,7 @@ public static class DbSeeder
             },
             new Restaurant
             {
-                Name = "Harbour Cha Chaan Teng", EnglishName = "Harbour Cha Chaan Teng", Cuisine = "canton", Area = "CBD",
+                Name = "Harbour Cha Chaan Teng", EnglishName = "Harbour Cha Chaan Teng", Cuisine = "canton", Area = "CBD", Occasions = { "Cheap eats", "Quick bite" },
                 PriceLevel = 1, SpiceLevel = 0, Tastes = { "Fresh", "Wok hei", "Light" },
                 MustOrder = { "Dry-fried beef ho fun", "HK milk tea", "Pineapple bun with butter" },
                 Avoid = { "Curry fish balls" },
@@ -58,7 +58,7 @@ public static class DbSeeder
             },
             new Restaurant
             {
-                Name = "Kaze Robata", EnglishName = "Kaze Robata", Cuisine = "japan", Area = "Newmarket",
+                Name = "Kaze Robata", EnglishName = "Kaze Robata", Cuisine = "japan", Area = "Newmarket", Occasions = { "Date night" },
                 PriceLevel = 3, SpiceLevel = 0, Tastes = { "Fresh", "Light" },
                 MustOrder = { "Seared salmon belly", "Chicken yakitori" }, Avoid = { "Ramen" },
                 Summary = "Highly rated overall, but Japanese reviewers find the sauces sweeter than in Japan.",
@@ -72,7 +72,7 @@ public static class DbSeeder
             },
             new Restaurant
             {
-                Name = "Seoul Pocha", EnglishName = "Seoul Pocha", Cuisine = "korea", Area = "CBD",
+                Name = "Seoul Pocha", EnglishName = "Seoul Pocha", Cuisine = "korea", Area = "CBD", Occasions = { "Groups", "Late night" },
                 PriceLevel = 2, SpiceLevel = 3, Tastes = { "Sweet", "Bold", "Sour" },
                 MustOrder = { "Army stew", "Soy garlic fried chicken", "House kimchi" }, Avoid = { "Stone pot bibimbap" },
                 Summary = "Popular with Korean students. Korean reviewers rate the army stew and fried chicken highly; the kimchi is made in-house.",
@@ -85,7 +85,7 @@ public static class DbSeeder
             },
             new Restaurant
             {
-                Name = "Pho Me", EnglishName = "Mum's Pho", Cuisine = "vietnam", Area = "Dominion Rd",
+                Name = "Pho Me", EnglishName = "Mum's Pho", Cuisine = "vietnam", Area = "Dominion Rd", Occasions = { "Cheap eats", "Solo" },
                 PriceLevel = 1, SpiceLevel = 1, Tastes = { "Fresh", "Rich broth", "Light" },
                 MustOrder = { "Rare and well-done beef pho", "Banh mi" },
                 Summary = "Vietnamese reviewers give it top marks for a deep beef bone broth. Great value.",

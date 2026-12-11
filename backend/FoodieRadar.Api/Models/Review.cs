@@ -35,6 +35,9 @@ public class Review
     public List<string> AvoidDishes { get; set; } = new();
     public List<string> Tastes { get; set; } = new();
 
+    /// <summary>"Good for" tags picked by the reviewer. See <see cref="CuisineCatalog.Occasions"/>.</summary>
+    public List<string> Occasions { get; set; } = new();
+
     /// <summary>0-5, null if the reviewer didn't say.</summary>
     public int? SpiceRating { get; set; }
 

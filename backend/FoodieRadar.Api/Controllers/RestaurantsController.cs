@@ -29,6 +29,12 @@ public class RestaurantsController(AppDbContext db, IReviewInsightService insigh
             q = q.Where(r => r.SpiceLevel >= query.MinSpice);
         if (query.HasReviews)
             q = q.Where(r => r.Reviews.Any());
+        if (query.SavedOnly)
+        {
+            var uid = User.UserId();
+            if (uid is null) return Unauthorized();
+            q = q.Where(r => db.SavedRestaurants.Any(s => s.UserId == uid && s.RestaurantId == r.Id));
+        }
 
         // Remaining filters and scoring run in memory. Fine for a few thousand rows;
         // move ratings into stored columns (or a search index) once data grows.
@@ -36,6 +42,8 @@ public class RestaurantsController(AppDbContext db, IReviewInsightService insigh
 
         if (query.Tastes is { Length: > 0 } tastes)
             list = list.Where(r => tastes.All(t => r.Tastes.Contains(t)));
+        if (query.Occasions is { Length: > 0 } occasions)
+            list = list.Where(r => occasions.All(o => r.Occasions.Contains(o)));
 
         if (!string.IsNullOrWhiteSpace(query.Q))
         {
@@ -129,6 +137,7 @@ public class RestaurantsController(AppDbContext db, IReviewInsightService insigh
             RecommendedDishes = recommended,
             AvoidDishes = avoid,
             Tastes = (req.Tastes ?? new()).Distinct().ToList(),
+            Occasions = (req.Occasions ?? new()).Distinct().ToList(),
             SpiceRating = req.SpiceRating,
             PriceLevel = req.PriceLevel,
             Highlights = insights.ExtractHighlights(r, text, recommended.Concat(avoid)),
@@ -160,6 +169,8 @@ public class RestaurantsController(AppDbContext db, IReviewInsightService insigh
             e["dishes"] = new[] { "Up to 5 dishes each to order / skip, max 30 characters per dish" };
         if (req.Tastes is not null && req.Tastes.Any(t => !CuisineCatalog.Tastes.Contains(t)))
             e["tastes"] = new[] { "Invalid taste tag" };
+        if (req.Occasions is not null && req.Occasions.Any(o => !CuisineCatalog.Occasions.Contains(o)))
+            e["occasions"] = new[] { "Invalid \"good for\" tag" };
         if (req.SpiceRating is < 0 or > 5)
             e["spiceRating"] = new[] { "Spice rating must be between 0 and 5" };
         if (req.PriceLevel is < 1 or > 3)

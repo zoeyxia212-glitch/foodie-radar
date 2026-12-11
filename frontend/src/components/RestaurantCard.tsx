@@ -1,12 +1,14 @@
 import type { RestaurantSummary, ReviewSource } from '../types';
-import { Chili, SourceBadge, fmt, metaLine, price } from './ui';
+import { Chili, SaveButton, SourceBadge, fmt, metaLine, price } from './ui';
 
 interface Props {
   r: RestaurantSummary;
   onOpen: (id: number) => void;
+  saved: boolean;
+  onToggleSave: (id: number) => void;
 }
 
-export default function RestaurantCard({ r, onOpen }: Props) {
+export default function RestaurantCard({ r, onOpen, saved, onToggleSave }: Props) {
   const sources = Object.entries(r.sourceCounts) as [ReviewSource, number][];
 
   return (
@@ -26,7 +28,10 @@ export default function RestaurantCard({ r, onOpen }: Props) {
             )}
           </div>
         </div>
-        <div className="flag">{r.flag}</div>
+        <div className="card-actions">
+          <SaveButton saved={saved} onClick={() => onToggleSave(r.id)} />
+          <div className="flag">{r.flag}</div>
+        </div>
       </div>
 
       <div className="scores">
@@ -58,6 +63,9 @@ export default function RestaurantCard({ r, onOpen }: Props) {
       <div className="tags">
         {r.tastes.map((t) => (
           <span key={t} className="tag">{t}</span>
+        ))}
+        {r.occasions.map((o) => (
+          <span key={o} className="tag occasion">{o}</span>
         ))}
       </div>
 

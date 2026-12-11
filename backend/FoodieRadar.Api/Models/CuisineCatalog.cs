@@ -26,6 +26,15 @@ public static class CuisineCatalog
         "Mala", "Fresh", "Sweet", "Sour", "Bold", "Light", "Wok hei", "Rich broth"
     };
 
+    /// <summary>
+    /// "Good for" tags reviewers can pick, e.g. date night or groups.
+    /// Inspired by situational tags on Starved.io; answers "where should we go tonight?".
+    /// </summary>
+    public static readonly IReadOnlyList<string> Occasions = new[]
+    {
+        "Date night", "Groups", "Family", "Solo", "Quick bite", "Late night", "Cheap eats", "Cash only"
+    };
+
     public static readonly IReadOnlyList<string> Areas = new[]
     {
         "North Shore", "Central Auckland", "West Auckland", "East Auckland", "South Auckland"

@@ -91,13 +91,16 @@ export default function ReviewForm({ restaurantId, meta, knownDishes, onCreated,
   const [recommended, setRecommended] = useState<string[]>([]);
   const [avoid, setAvoid] = useState<string[]>([]);
   const [tastes, setTastes] = useState<string[]>([]);
+  const [occasions, setOccasions] = useState<string[]>([]);
   const [spice, setSpice] = useState<number | null>(null);
   const [priceLevel, setPriceLevel] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const toggleTaste = (t: string) =>
-    setTastes((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
+  const toggleIn = (setter: typeof setTastes) => (value: string) =>
+    setter((prev) => (prev.includes(value) ? prev.filter((x) => x !== value) : [...prev, value]));
+  const toggleTaste = toggleIn(setTastes);
+  const toggleOccasion = toggleIn(setOccasions);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -112,11 +115,13 @@ export default function ReviewForm({ restaurantId, meta, knownDishes, onCreated,
         tastes,
         spiceRating: spice,
         priceLevel,
+        occasions,
       });
       setText('');
       setRecommended([]);
       setAvoid([]);
       setTastes([]);
+      setOccasions([]);
       setSpice(null);
       setPriceLevel(null);
       onCreated();
@@ -169,6 +174,17 @@ export default function ReviewForm({ restaurantId, meta, knownDishes, onCreated,
           {meta.tastes.map((t) => (
             <button key={t} type="button" className={`chip spicy ${tastes.includes(t) ? 'on' : ''}`} onClick={() => toggleTaste(t)}>
               {t}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="picker">
+        <span className="picker-label">🎉 Good for</span>
+        <div className="chips">
+          {meta.occasions.map((o) => (
+            <button key={o} type="button" className={`chip occasion ${occasions.includes(o) ? 'on' : ''}`} onClick={() => toggleOccasion(o)}>
+              {o}
             </button>
           ))}
         </div>

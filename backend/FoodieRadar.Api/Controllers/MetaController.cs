@@ -14,5 +14,6 @@ public class MetaController : ControllerBase
         CuisineCatalog.Cuisines,
         CuisineCatalog.Tastes,
         CuisineCatalog.Areas,
-        CuisineCatalog.Origins);
+        CuisineCatalog.Origins,
+        CuisineCatalog.Occasions);
 }

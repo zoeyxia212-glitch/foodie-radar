@@ -20,6 +20,8 @@ export interface Meta {
   tastes: string[];
   areas: string[];
   origins: string[];
+  /** "Good for" tags, e.g. "Date night". */
+  occasions: string[];
 }
 
 export interface RestaurantSummary {
@@ -47,6 +49,9 @@ export interface RestaurantSummary {
   latitude: number | null;
   longitude: number | null;
   distanceKm: number | null;
+  occasions: string[];
+  /** Average rating per source, e.g. { Google: 3.8, Reddit: 4.5 }. */
+  sourceRatings: Partial<Record<ReviewSource, number>>;
 }
 
 export interface Review {
@@ -67,6 +72,7 @@ export interface Review {
   votedByMe: boolean;
   isMine: boolean;
   createdAt: string;
+  occasions: string[];
 }
 
 export interface Paged<T> {
@@ -110,9 +116,12 @@ export interface Filters {
   cuisines: string[];
   tastes: string[];
   areas: string[];
+  occasions: string[];
   minSpice: number;
   nativeOnly: boolean;
   hasReviews: boolean;
+  /** Only the user's "want to try" list. Needs login. */
+  savedOnly: boolean;
   q: string;
   sort: SortKey;
 }
@@ -125,4 +134,5 @@ export interface NewReview {
   tastes: string[];
   spiceRating: number | null;
   priceLevel: number | null;
+  occasions: string[];
 }

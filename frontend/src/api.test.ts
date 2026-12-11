@@ -6,9 +6,11 @@ const filters: Filters = {
   cuisines: ['sichuan', 'japan'],
   tastes: ['Mala'],
   areas: [],
+  occasions: ['Date night', 'Groups'],
   minSpice: 3,
   nativeOnly: true,
   hasReviews: false,
+  savedOnly: true,
   q: '  laksa ',
   sort: 'native',
 };
@@ -36,9 +38,25 @@ describe('api.restaurants', () => {
     expect(url.searchParams.get('minSpice')).toBe('3');
     expect(url.searchParams.get('nativeOnly')).toBe('true');
     expect(url.searchParams.has('hasReviews')).toBe(false);
+    expect(url.searchParams.getAll('occasions')).toEqual(['Date night', 'Groups']);
+    expect(url.searchParams.get('savedOnly')).toBe('true');
     expect(url.searchParams.get('q')).toBe('laksa');
     expect(url.searchParams.get('page')).toBe('2');
     expect(url.searchParams.get('lat')).toBe('-36.84850');
+  });
+});
+
+describe('want-to-try list', () => {
+  it('saves with PUT and unsaves with DELETE, handling empty 204 responses', async () => {
+    const fn = vi.fn().mockImplementation(() => Promise.resolve(new Response(null, { status: 204 })));
+    vi.stubGlobal('fetch', fn);
+
+    await expect(api.save(7)).resolves.toBeUndefined();
+    await expect(api.unsave(7)).resolves.toBeUndefined();
+
+    expect(fn.mock.calls[0][0]).toBe('/api/me/saved/7');
+    expect(fn.mock.calls[0][1].method).toBe('PUT');
+    expect(fn.mock.calls[1][1].method).toBe('DELETE');
   });
 });
 
@@ -47,7 +65,7 @@ describe('error handling', () => {
     mockFetch(400, { errors: { rating: ['Rating must be between 1 and 5'] } });
 
     await expect(api.addReview(1, {
-      rating: 9, text: 'x', recommendedDishes: [], avoidDishes: [], tastes: [], spiceRating: null, priceLevel: null,
+      rating: 9, text: 'x', recommendedDishes: [], avoidDishes: [], tastes: [], spiceRating: null, priceLevel: null, occasions: [],
     })).rejects.toThrow('Rating must be between 1 and 5');
   });
 

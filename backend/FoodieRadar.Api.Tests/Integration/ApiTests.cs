@@ -181,4 +181,67 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         }));
         Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
     }
+
+    [Fact]
+    public async Task Occasion_filter_and_meta_occasions()
+    {
+        var meta = await Json(await _client.GetAsync("/api/meta"));
+        Assert.Contains("Date night", meta.GetProperty("occasions").EnumerateArray().Select(t => t.GetString()));
+
+        var body = await Json(await _client.GetAsync("/api/restaurants?occasions=Date%20night"));
+        var items = body.GetProperty("items").EnumerateArray().ToList();
+        Assert.NotEmpty(items);
+        Assert.All(items, i => Assert.Contains("Date night",
+            i.GetProperty("occasions").EnumerateArray().Select(o => o.GetString())));
+    }
+
+    [Fact]
+    public async Task List_includes_average_rating_per_source()
+    {
+        var body = await Json(await _client.GetAsync("/api/restaurants?cuisines=sichuan&hasReviews=true"));
+        var first = body.GetProperty("items")[0];
+        var ratings = first.GetProperty("sourceRatings").EnumerateObject().ToList();
+        Assert.NotEmpty(ratings);
+        Assert.All(ratings, kv => Assert.InRange(kv.Value.GetDouble(), 1, 5));
+    }
+
+    [Fact]
+    public async Task Review_with_unknown_occasion_is_rejected()
+    {
+        var token = await RegisterAsync();
+        var id = await FirstRestaurantIdAsync("canton");
+
+        var res = await _client.SendAsync(Authed(HttpMethod.Post, $"/api/restaurants/{id}/reviews", token, new
+        {
+            rating = 4, text = "Good milk tea here", occasions = new[] { "Not a real tag" }
+        }));
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Saved_list_add_filter_and_remove()
+    {
+        // Anonymous users can't use the saved list
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/me/saved")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/restaurants?savedOnly=true")).StatusCode);
+
+        var token = await RegisterAsync();
+        var id = await FirstRestaurantIdAsync("japan");
+
+        // Saving twice is fine and keeps one entry
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.SendAsync(Authed(HttpMethod.Put, $"/api/me/saved/{id}", token))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.SendAsync(Authed(HttpMethod.Put, $"/api/me/saved/{id}", token))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(Authed(HttpMethod.Put, "/api/me/saved/999999", token))).StatusCode);
+
+        var ids = await Json(await _client.SendAsync(Authed(HttpMethod.Get, "/api/me/saved", token)));
+        Assert.Equal(new[] { id }, ids.EnumerateArray().Select(x => x.GetInt32()));
+
+        var saved = await Json(await _client.SendAsync(Authed(HttpMethod.Get, "/api/restaurants?savedOnly=true", token)));
+        Assert.Equal(1, saved.GetProperty("total").GetInt32());
+        Assert.Equal(id, saved.GetProperty("items")[0].GetProperty("id").GetInt32());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.SendAsync(Authed(HttpMethod.Delete, $"/api/me/saved/{id}", token))).StatusCode);
+        var after = await Json(await _client.SendAsync(Authed(HttpMethod.Get, "/api/me/saved", token)));
+        Assert.Equal(0, after.GetArrayLength());
+    }
 }

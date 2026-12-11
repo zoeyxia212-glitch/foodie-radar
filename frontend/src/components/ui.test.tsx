@@ -1,6 +1,6 @@
-import { render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { Chili, Highlighted, Stars, fmt, metaLine, price } from './ui';
+import { fireEvent, render } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { Chili, Highlighted, SaveButton, Stars, fmt, metaLine, price } from './ui';
 
 describe('formatting helpers', () => {
   it('price shows one $ per level and nothing when unknown', () => {
@@ -52,5 +52,24 @@ describe('<Chili> and <Stars>', () => {
   it('shows filled and empty stars', () => {
     const { container } = render(<Stars n={3} />);
     expect(container.textContent).toBe('★★★☆☆');
+  });
+});
+
+describe('<SaveButton>', () => {
+  it('shows saved state and does not bubble the click to the card', () => {
+    const onClick = vi.fn();
+    const onCard = vi.fn();
+    const { getByRole } = render(
+      <div onClick={onCard}>
+        <SaveButton saved={false} onClick={onClick} />
+      </div>,
+    );
+    const btn = getByRole('button');
+    expect(btn.getAttribute('aria-pressed')).toBe('false');
+    expect(btn.textContent).toBe('♡');
+
+    fireEvent.click(btn);
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(onCard).not.toHaveBeenCalled();
   });
 });

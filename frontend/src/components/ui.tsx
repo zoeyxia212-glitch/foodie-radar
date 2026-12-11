@@ -23,6 +23,25 @@ export function SourceBadge({ source, count }: { source: ReviewSource; count?: n
   );
 }
 
+/** Heart toggle for the "want to try" list. Doesn't open the card it sits on. */
+export function SaveButton({ saved, onClick }: { saved: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className={`save ${saved ? 'on' : ''}`}
+      aria-pressed={saved}
+      aria-label={saved ? 'Remove from want-to-try list' : 'Save to want-to-try list'}
+      title={saved ? 'Saved to your want-to-try list' : 'Save to your want-to-try list'}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+    >
+      {saved ? '♥' : '♡'}
+    </button>
+  );
+}
+
 export function Stars({ n }: { n: number }) {
   return <span className="stars">{'★'.repeat(n) + '☆'.repeat(5 - n)}</span>;
 }

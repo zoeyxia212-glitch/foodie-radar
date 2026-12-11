@@ -14,9 +14,11 @@ const EMPTY: Filters = {
   cuisines: [],
   tastes: [],
   areas: [],
+  occasions: [],
   minSpice: 0,
   nativeOnly: false,
   hasReviews: false,
+  savedOnly: false,
   q: '',
   sort: 'native',
 };
@@ -44,7 +46,53 @@ export default function App() {
   const [here, setHere] = useState<LatLon | null>(null);
   const [locating, setLocating] = useState(false);
 
+  const [savedIds, setSavedIds] = useState<Set<number>>(new Set());
+
   const debounced = useDebounced(filters, 250);
+
+  // Load the "want to try" list on login; clear it (and the saved-only filter) on logout.
+  useEffect(() => {
+    if (!user) {
+      setSavedIds(new Set());
+      setFilters((f) => (f.savedOnly ? { ...f, savedOnly: false } : f));
+      return;
+    }
+    api.savedIds().then((ids) => setSavedIds(new Set(ids))).catch(() => setSavedIds(new Set()));
+  }, [user]);
+
+  const toggleSave = async (id: number) => {
+    if (!user) {
+      requestLogin();
+      return;
+    }
+    const wasSaved = savedIds.has(id);
+    const next = (has: boolean) =>
+      setSavedIds((prev) => {
+        const s = new Set(prev);
+        if (has) s.add(id);
+        else s.delete(id);
+        return s;
+      });
+    next(!wasSaved); // optimistic
+    try {
+      await (wasSaved ? api.unsave(id) : api.save(id));
+      if (wasSaved && filters.savedOnly) {
+        setList((prev) => prev.filter((r) => r.id !== id));
+        setTotal((t) => Math.max(0, t - 1));
+      }
+    } catch (e) {
+      next(wasSaved);
+      setError(e instanceof Error ? e.message : 'Could not update your list');
+    }
+  };
+
+  const changeFilters = (f: Filters) => {
+    if (f.savedOnly && !user) {
+      requestLogin();
+      return;
+    }
+    setFilters(f);
+  };
 
   useEffect(() => {
     api.meta().then(setMeta).catch((e: Error) => setError(e.message));
@@ -53,6 +101,8 @@ export default function App() {
   /** Loads pages 1..upTo so a refresh keeps what the user has already scrolled through. */
   const load = useCallback(
     async (upTo: number) => {
+      // Wait for the login check before asking for the (login-only) saved list.
+      if (debounced.savedOnly && !user) return;
       setLoading(true);
       try {
         const pages = await Promise.all(
@@ -68,7 +118,7 @@ export default function App() {
         setLoading(false);
       }
     },
-    [debounced, here],
+    [debounced, here, user],
   );
 
   useEffect(() => {
@@ -138,7 +188,7 @@ export default function App() {
 
       <div className="layout">
         {meta ? (
-          <FilterPanel meta={meta} filters={filters} onChange={setFilters} onReset={() => setFilters(EMPTY)} />
+          <FilterPanel meta={meta} filters={filters} onChange={changeFilters} onReset={() => setFilters(EMPTY)} />
         ) : (
           <aside className="filters muted">Loading filters…</aside>
         )}
@@ -176,7 +226,11 @@ export default function App() {
           )}
 
           {!loading && list.length === 0 ? (
-            <div className="empty">No restaurants match. Try loosening the filters 🍜</div>
+            <div className="empty">
+              {filters.savedOnly
+                ? 'Nothing on your want-to-try list yet. Tap ♡ on a restaurant to save it.'
+                : 'No restaurants match. Try loosening the filters 🍜'}
+            </div>
           ) : view === 'map' ? (
             <Suspense fallback={<div className="empty">Loading map…</div>}>
               <MapView items={list} here={here} onOpen={setOpenId} />
@@ -184,7 +238,7 @@ export default function App() {
           ) : (
             <div className="grid">
               {list.map((r) => (
-                <RestaurantCard key={r.id} r={r} onOpen={setOpenId} />
+                <RestaurantCard key={r.id} r={r} onOpen={setOpenId} saved={savedIds.has(r.id)} onToggleSave={toggleSave} />
               ))}
             </div>
           )}
@@ -209,6 +263,8 @@ export default function App() {
           id={openId}
           meta={meta}
           defaultNative={filters.nativeOnly}
+          saved={savedIds.has(openId)}
+          onToggleSave={toggleSave}
           onClose={() => setOpenId(null)}
           onChanged={() => load(page)}
         />

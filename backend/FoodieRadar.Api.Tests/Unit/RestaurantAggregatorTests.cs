@@ -103,4 +103,26 @@ public class RestaurantAggregatorTests
         Assert.Equal("", r.Summary);
         Assert.Empty(r.MustOrder);
     }
+
+    [Fact]
+    public void Occasions_keep_tags_picked_by_at_least_30_percent_of_taggers()
+    {
+        var r = new Restaurant
+        {
+            Cuisine = "korea",
+            Reviews =
+            {
+                new Review { Rating = 5, ReviewerOrigin = "Korea", Occasions = { "Groups", "Late night" } },
+                new Review { Rating = 4, ReviewerOrigin = "China", Occasions = { "Groups" } },
+                new Review { Rating = 4, ReviewerOrigin = "UK", Occasions = { "Groups", "Date night" } },
+                new Review { Rating = 3, ReviewerOrigin = "UK", Occasions = { "Solo" } },
+                new Review { Rating = 3, ReviewerOrigin = "UK" }, // no tags: not counted
+            }
+        };
+
+        RestaurantAggregator.Recompute(r);
+
+        // 4 taggers -> threshold 2. Only "Groups" (3) qualifies.
+        Assert.Equal(new[] { "Groups" }, r.Occasions);
+    }
 }

@@ -29,16 +29,9 @@ public static class RestaurantAggregator
             .OrderByDescending(kv => kv.Value)
             .Take(3).Select(kv => kv.Key).ToList();
 
-        // Tastes: keep tags picked by at least 30% of reviewers who picked any.
-        var tagged = reviews.Where(v => v.Tastes.Count > 0).ToList();
-        if (tagged.Count > 0)
-        {
-            var threshold = Math.Max(1, (int)Math.Ceiling(tagged.Count * 0.3));
-            r.Tastes = Count(tagged.SelectMany(v => v.Tastes))
-                .Where(kv => kv.Value >= threshold)
-                .OrderByDescending(kv => kv.Value)
-                .Take(4).Select(kv => kv.Key).ToList();
-        }
+        // Tags: keep the ones picked by at least 30% of reviewers who picked any.
+        if (CommonTags(reviews, v => v.Tastes) is { } tastes) r.Tastes = tastes;
+        if (CommonTags(reviews, v => v.Occasions) is { } occasions) r.Occasions = occasions;
 
         var spice = reviews.Where(v => v.SpiceRating.HasValue).Select(v => v.SpiceRating!.Value).ToList();
         if (spice.Count > 0) r.SpiceLevel = RoundAvg(spice);
@@ -84,6 +77,19 @@ public static class RestaurantAggregator
             verdict += $" Skip: {string.Join(", ", r.Avoid)}.";
 
         r.AiVerdict = verdict;
+    }
+
+    /// <summary>Top 4 tags picked by ≥30% of the reviewers who tagged anything; null if nobody did.</summary>
+    private static List<string>? CommonTags(List<Review> reviews, Func<Review, List<string>> tags)
+    {
+        var tagged = reviews.Where(v => tags(v).Count > 0).ToList();
+        if (tagged.Count == 0) return null;
+
+        var threshold = Math.Max(1, (int)Math.Ceiling(tagged.Count * 0.3));
+        return Count(tagged.SelectMany(tags))
+            .Where(kv => kv.Value >= threshold)
+            .OrderByDescending(kv => kv.Value)
+            .Take(4).Select(kv => kv.Key).ToList();
     }
 
     private static int RoundAvg(List<int> values) =>

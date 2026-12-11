@@ -4,12 +4,14 @@ import { useAuth } from '../auth';
 import type { Meta, RestaurantDetail, Review, ReviewSource } from '../types';
 import { SOURCE_LABEL } from '../types';
 import ReviewForm from './ReviewForm';
-import { Chili, Highlighted, SourceBadge, Stars, fmt, metaLine, price } from './ui';
+import { Chili, Highlighted, SaveButton, SourceBadge, Stars, fmt, metaLine, price } from './ui';
 
 interface Props {
   id: number;
   meta: Meta;
   defaultNative: boolean;
+  saved: boolean;
+  onToggleSave: (id: number) => void;
   onClose: () => void;
   onChanged: () => void;
 }
@@ -40,7 +42,7 @@ function ReviewItem({ v, onHelpful }: { v: Review; onHelpful: (id: number) => vo
       <p>
         <Highlighted text={v.text} phrases={v.highlights} />
       </p>
-      {(v.recommendedDishes.length > 0 || v.avoidDishes.length > 0 || v.tastes.length > 0 || v.spiceRating !== null) && (
+      {(v.recommendedDishes.length > 0 || v.avoidDishes.length > 0 || v.tastes.length > 0 || v.occasions.length > 0 || v.spiceRating !== null) && (
         <div className="review-tags">
           {v.recommendedDishes.map((d) => (
             <span key={`r-${d}`} className="dish">👍 {d}</span>
@@ -50,6 +52,9 @@ function ReviewItem({ v, onHelpful }: { v: Review; onHelpful: (id: number) => vo
           ))}
           {v.tastes.map((t) => (
             <span key={`t-${t}`} className="tag">{t}</span>
+          ))}
+          {v.occasions.map((o) => (
+            <span key={`o-${o}`} className="tag occasion">{o}</span>
           ))}
           {v.spiceRating !== null && <Chili level={v.spiceRating} />}
         </div>
@@ -65,7 +70,7 @@ function ReviewItem({ v, onHelpful }: { v: Review; onHelpful: (id: number) => vo
   );
 }
 
-export default function RestaurantModal({ id, meta, defaultNative, onClose, onChanged }: Props) {
+export default function RestaurantModal({ id, meta, defaultNative, saved, onToggleSave, onClose, onChanged }: Props) {
   const [detail, setDetail] = useState<RestaurantDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(defaultNative ? 'native' : 'all');
@@ -130,7 +135,10 @@ export default function RestaurantModal({ id, meta, defaultNative, onClose, onCh
                   {metaLine(r.englishName !== r.name ? r.englishName : '', r.cuisineName, r.suburb || r.area, price(r.priceLevel))}
                 </div>
               </div>
-              <button className="close" onClick={onClose} aria-label="Close">×</button>
+              <div className="card-actions">
+                <SaveButton saved={saved} onClick={() => onToggleSave(r.id)} />
+                <button className="close" onClick={onClose} aria-label="Close">×</button>
+              </div>
             </div>
 
             <div className="info">
@@ -150,6 +158,15 @@ export default function RestaurantModal({ id, meta, defaultNative, onClose, onCh
               {r.summary && <div className="ai-summary">{r.summary}</div>}
             </div>
 
+            {r.occasions.length > 0 && (
+              <div className="tags" style={{ marginTop: 12 }}>
+                <span className="muted small">Good for:</span>
+                {r.occasions.map((o) => (
+                  <span key={o} className="tag occasion">{o}</span>
+                ))}
+              </div>
+            )}
+
             {(r.mustOrder.length > 0 || r.avoid.length > 0) && (
               <div className="dishes" style={{ marginTop: 12 }}>
                 {r.mustOrder.map((d) => (
@@ -161,9 +178,11 @@ export default function RestaurantModal({ id, meta, defaultNative, onClose, onCh
               </div>
             )}
 
+            {/* Reviews and average rating per source, so a low Google score next to a high RedNote one stands out. */}
             <div className="bars">
               {SOURCES.map((s) => {
                 const n = r.sourceCounts[s] ?? 0;
+                const avg = r.sourceRatings[s];
                 return (
                   <div className="bar-row" key={s}>
                     <span>{SOURCE_LABEL[s]}</span>
@@ -171,6 +190,9 @@ export default function RestaurantModal({ id, meta, defaultNative, onClose, onCh
                       <i className={`s-${s}`} style={{ width: `${r.reviewCount ? (n / r.reviewCount) * 100 : 0}%` }} />
                     </div>
                     <span>{n}</span>
+                    <span className="bar-avg" title="Average rating from this source">
+                      {avg !== undefined ? `★ ${avg.toFixed(1)}` : ''}
+                    </span>
                   </div>
                 );
               })}

@@ -8,7 +8,7 @@ interface Props {
   onReset: () => void;
 }
 
-type ListKey = 'cuisines' | 'tastes' | 'areas';
+type ListKey = 'cuisines' | 'tastes' | 'areas' | 'occasions';
 
 export default function FilterPanel({ meta, filters, onChange, onReset }: Props) {
   const toggle = (key: ListKey, value: string) => {
@@ -38,6 +38,11 @@ export default function FilterPanel({ meta, filters, onChange, onReset }: Props)
       <section>
         <h3>👅 Taste</h3>
         <div className="chips">{meta.tastes.map((t) => chip('tastes', t, t, 'spicy'))}</div>
+      </section>
+
+      <section>
+        <h3>🎉 Good for</h3>
+        <div className="chips">{meta.occasions.map((o) => chip('occasions', o, o, 'occasion'))}</div>
       </section>
 
       <section>
@@ -71,6 +76,19 @@ export default function FilterPanel({ meta, filters, onChange, onReset }: Props)
           <div>
             <b>Native reviewers only</b>
             <small>Only show places reviewed by people from the cuisine’s home country, and open their reviews first</small>
+          </div>
+        </label>
+      </section>
+
+      <section>
+        <label className="toggle plain">
+          <input
+            type="checkbox"
+            checked={filters.savedOnly}
+            onChange={(e) => onChange({ ...filters, savedOnly: e.target.checked })}
+          />
+          <div>
+            <b>♥ My want-to-try list</b>
           </div>
         </label>
       </section>

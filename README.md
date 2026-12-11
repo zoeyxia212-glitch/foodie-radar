@@ -9,6 +9,29 @@ Multi-source restaurant review aggregator with filters by cuisine/country, taste
 
 > All restaurants and reviews in the seed data are fictional.
 
+## Features
+
+- Filter by cuisine/country, taste, minimum spice, area and **"good for"** (date night, groups, late night, cheap eats…)
+- **Native-reviewer score** next to the overall score
+- **Rating per source**: see how Google, RedNote, Reddit and on-site reviewers each rate a place
+- **Want-to-try list**: tap ♡ on any restaurant, then filter to "My want-to-try list"
+- Structured reviews: dishes to order / skip, taste, spice, price, "good for" tags; these roll up into the restaurant profile
+- Map view, "near me" sorting, helpful votes
+
+### Ideas borrowed from similar products
+
+| Product | Idea | Status |
+| --- | --- | --- |
+| Starved.io | Situational tags such as "date night" or "cash only" | Done ("good for" tags) |
+| Dinespotting, Ripe Apples | Show each review site's rating side by side | Done (rating per source) |
+| Beli | Saved "want to try" list | Done |
+| Beli | Taste profile and "match score" with reviewers like you | Next |
+| Yulp | Restaurant owners can reply to reviews | Next |
+| Food review apps | Dish photos on reviews | Next (needs file storage) |
+
+API additions: `GET /api/restaurants?occasions=Date%20night&savedOnly=true`,
+`GET /api/me/saved`, `PUT /api/me/saved/{id}`, `DELETE /api/me/saved/{id}`.
+
 ## Option A: Docker (PostgreSQL, closest to production)
 
 Prerequisites: Docker Desktop, .NET 8 SDK (only to create the first migration).

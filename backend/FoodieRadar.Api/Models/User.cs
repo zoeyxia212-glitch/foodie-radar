@@ -15,6 +15,14 @@ public class User
     public List<Review> Reviews { get; set; } = new();
 }
 
+/// <summary>A restaurant on the user's "want to try" list.</summary>
+public class SavedRestaurant
+{
+    public int UserId { get; set; }
+    public int RestaurantId { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
 /// <summary>One "helpful" vote per user per review.</summary>
 public class HelpfulVote
 {

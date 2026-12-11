@@ -64,6 +64,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(message, res.status);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
@@ -78,9 +79,11 @@ export const api = {
     f.cuisines.forEach((c) => p.append('cuisines', c));
     f.tastes.forEach((t) => p.append('tastes', t));
     f.areas.forEach((a) => p.append('areas', a));
+    f.occasions.forEach((o) => p.append('occasions', o));
     if (f.minSpice > 0) p.set('minSpice', String(f.minSpice));
     if (f.nativeOnly) p.set('nativeOnly', 'true');
     if (f.hasReviews) p.set('hasReviews', 'true');
+    if (f.savedOnly) p.set('savedOnly', 'true');
     if (f.q.trim()) p.set('q', f.q.trim());
     if (here) {
       p.set('lat', here.lat.toFixed(5));
@@ -104,4 +107,9 @@ export const api = {
   login: (body: { email: string; password: string }) => post<AuthResponse>('/api/auth/login', body),
 
   me: () => request<User>('/api/auth/me'),
+
+  // "Want to try" list
+  savedIds: () => request<number[]>('/api/me/saved'),
+  save: (restaurantId: number) => request<void>(`/api/me/saved/${restaurantId}`, { method: 'PUT' }),
+  unsave: (restaurantId: number) => request<void>(`/api/me/saved/${restaurantId}`, { method: 'DELETE' }),
 };
