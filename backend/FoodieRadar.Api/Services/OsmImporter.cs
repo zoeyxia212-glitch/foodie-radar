@@ -97,6 +97,10 @@ public class OsmImporter(HttpClient http, AppDbContext db, ILogger<OsmImporter> 
             r.Website = tags.GetValueOrDefault("website") ?? tags.GetValueOrDefault("contact:website");
             r.Phone = tags.GetValueOrDefault("phone") ?? tags.GetValueOrDefault("contact:phone");
             r.OpeningHours = tags.GetValueOrDefault("opening_hours");
+
+            // diet:vegetarian=yes|only etc. Added to, never removed, so reviewer tags are kept.
+            foreach (var diet in DietsFrom(tags))
+                if (!r.Diets.Contains(diet)) r.Diets.Add(diet);
         }
 
         int demoRemoved = 0;
@@ -122,6 +126,17 @@ public class OsmImporter(HttpClient http, AppDbContext db, ILogger<OsmImporter> 
             if (values.Any(v => osmTags.Contains(v))) return key;
         return null;
     }
+
+    private static readonly (string OsmKey, string Diet)[] DietTags =
+    {
+        ("diet:vegetarian", "Vegetarian"), ("diet:vegan", "Vegan"),
+        ("diet:halal", "Halal"), ("diet:gluten_free", "Gluten-free"),
+    };
+
+    public static IEnumerable<string> DietsFrom(Dictionary<string, string> tags) =>
+        DietTags
+            .Where(d => tags.GetValueOrDefault(d.OsmKey) is "yes" or "only")
+            .Select(d => d.Diet);
 
     private static string BuildAddress(Dictionary<string, string> tags)
     {

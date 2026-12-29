@@ -38,6 +38,16 @@ public class Review
     /// <summary>"Good for" tags picked by the reviewer. See <see cref="CuisineCatalog.Occasions"/>.</summary>
     public List<string> Occasions { get; set; } = new();
 
+    /// <summary>Dietary options the reviewer saw, e.g. "Vegetarian". See <see cref="CuisineCatalog.Diets"/>.</summary>
+    public List<string> Diets { get; set; } = new();
+
+    // Optional 1-5 sub-ratings. When null, the aspect is estimated from the review text
+    // by AspectAnalyzer, so imported reviews get aspect scores too.
+    public int? FoodRating { get; set; }
+    public int? ServiceRating { get; set; }
+    public int? AmbienceRating { get; set; }
+    public int? ValueRating { get; set; }
+
     /// <summary>0-5, null if the reviewer didn't say.</summary>
     public int? SpiceRating { get; set; }
 

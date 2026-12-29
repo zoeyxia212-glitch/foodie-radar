@@ -1,5 +1,11 @@
 import type {
   AuthResponse,
+  DishResult,
+  Group,
+  GroupSummary,
+  SavedList,
+  SavedLists,
+  TasteProfile,
   Filters,
   LatLon,
   Meta,
@@ -80,10 +86,12 @@ export const api = {
     f.tastes.forEach((t) => p.append('tastes', t));
     f.areas.forEach((a) => p.append('areas', a));
     f.occasions.forEach((o) => p.append('occasions', o));
+    f.diets.forEach((d) => p.append('diets', d));
     if (f.minSpice > 0) p.set('minSpice', String(f.minSpice));
     if (f.nativeOnly) p.set('nativeOnly', 'true');
     if (f.hasReviews) p.set('hasReviews', 'true');
     if (f.savedOnly) p.set('savedOnly', 'true');
+    if (f.beenOnly) p.set('beenOnly', 'true');
     if (f.q.trim()) p.set('q', f.q.trim());
     if (here) {
       p.set('lat', here.lat.toFixed(5));
@@ -108,8 +116,31 @@ export const api = {
 
   me: () => request<User>('/api/auth/me'),
 
-  // "Want to try" list
-  savedIds: () => request<number[]>('/api/me/saved'),
-  save: (restaurantId: number) => request<void>(`/api/me/saved/${restaurantId}`, { method: 'PUT' }),
-  unsave: (restaurantId: number) => request<void>(`/api/me/saved/${restaurantId}`, { method: 'DELETE' }),
+  // "Want to try" / "been there" lists
+  savedLists: () => request<SavedLists>('/api/me/saved'),
+  save: (restaurantId: number, list: SavedList = 'want') =>
+    request<void>(`/api/me/saved/${restaurantId}?list=${list}`, { method: 'PUT' }),
+  unsave: (restaurantId: number, list: SavedList = 'want') =>
+    request<void>(`/api/me/saved/${restaurantId}?list=${list}`, { method: 'DELETE' }),
+
+  tasteProfile: () => request<TasteProfile>('/api/me/taste-profile'),
+
+  dishes: (q: string, here?: LatLon | null, sort: 'score' | 'distance' = 'score') => {
+    const p = new URLSearchParams();
+    if (q.trim()) p.set('q', q.trim());
+    if (here) {
+      p.set('lat', here.lat.toFixed(5));
+      p.set('lon', here.lon.toFixed(5));
+    }
+    p.set('sort', sort);
+    return request<DishResult[]>(`/api/dishes?${p}`);
+  },
+
+  // Group picks
+  groups: () => request<GroupSummary[]>('/api/groups'),
+  group: (code: string) => request<Group>(`/api/groups/${encodeURIComponent(code)}`),
+  createGroup: (name: string) => post<Group>('/api/groups', { name }),
+  joinGroup: (code: string) => post<Group>(`/api/groups/${encodeURIComponent(code.trim())}/join`),
+  leaveGroup: (code: string) =>
+    request<void>(`/api/groups/${encodeURIComponent(code)}/members/me`, { method: 'DELETE' }),
 };

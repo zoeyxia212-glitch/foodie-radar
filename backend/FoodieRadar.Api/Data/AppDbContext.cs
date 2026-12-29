@@ -10,6 +10,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<User> Users => Set<User>();
     public DbSet<HelpfulVote> HelpfulVotes => Set<HelpfulVote>();
     public DbSet<SavedRestaurant> SavedRestaurants => Set<SavedRestaurant>();
+    public DbSet<DiningGroup> Groups => Set<DiningGroup>();
+    public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -57,9 +59,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         modelBuilder.Entity<SavedRestaurant>(e =>
         {
-            e.HasKey(s => new { s.UserId, s.RestaurantId });
+            e.HasKey(s => new { s.UserId, s.RestaurantId, s.List });
+            e.Property(s => s.List).HasMaxLength(10);
             e.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Restaurant>().WithMany().HasForeignKey(s => s.RestaurantId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DiningGroup>(e =>
+        {
+            e.Property(g => g.Code).HasMaxLength(8);
+            e.Property(g => g.Name).HasMaxLength(50);
+            e.HasIndex(g => g.Code).IsUnique();
+            e.HasMany(g => g.Members).WithOne().HasForeignKey(m => m.GroupId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<GroupMember>(e =>
+        {
+            e.HasKey(m => new { m.GroupId, m.UserId });
+            e.HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

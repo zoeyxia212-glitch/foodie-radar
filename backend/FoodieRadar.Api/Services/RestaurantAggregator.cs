@@ -33,6 +33,10 @@ public static class RestaurantAggregator
         if (CommonTags(reviews, v => v.Tastes) is { } tastes) r.Tastes = tastes;
         if (CommonTags(reviews, v => v.Occasions) is { } occasions) r.Occasions = occasions;
 
+        // Diets are only ever added (OSM tags may already have set some).
+        if (CommonTags(reviews, v => v.Diets) is { } diets)
+            foreach (var d in diets.Where(d => !r.Diets.Contains(d))) r.Diets.Add(d);
+
         var spice = reviews.Where(v => v.SpiceRating.HasValue).Select(v => v.SpiceRating!.Value).ToList();
         if (spice.Count > 0) r.SpiceLevel = RoundAvg(spice);
 

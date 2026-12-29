@@ -14,7 +14,12 @@ Multi-source restaurant review aggregator with filters by cuisine/country, taste
 - Filter by cuisine/country, taste, minimum spice, area and **"good for"** (date night, groups, late night, cheap eats…)
 - **Native-reviewer score** next to the overall score
 - **Rating per source**: see how Google, RedNote, Reddit and on-site reviewers each rate a place
-- **Want-to-try list**: tap ♡ on any restaurant, then filter to "My want-to-try list"
+- **Want-to-try and been-there lists**: tap ♡ or ✓ on any restaurant, then filter to either list
+- **Food / service / ambience / value scores**: from reviewers' optional sub-ratings, or read from the review text
+- **Dish ranking** per restaurant, and a **Dishes** tab to search one dish across every restaurant ("best laksa near me")
+- **"For you" score**: ratings weighted by reviewers whose ratings and taste tags match yours, plus a **My taste** profile page
+- **Group pick**: create a group, share the code, and everyone's want-to-try lists merge into one ranked shortlist
+- **Dietary filters**: vegetarian, vegan, halal, gluten-free (from OSM `diet:*` tags and reviewers)
 - Structured reviews: dishes to order / skip, taste, spice, price, "good for" tags; these roll up into the restaurant profile
 - Map view, "near me" sorting, helpful votes
 
@@ -25,12 +30,26 @@ Multi-source restaurant review aggregator with filters by cuisine/country, taste
 | Starved.io | Situational tags such as "date night" or "cash only" | Done ("good for" tags) |
 | Dinespotting, Ripe Apples | Show each review site's rating side by side | Done (rating per source) |
 | Beli | Saved "want to try" list | Done |
-| Beli | Taste profile and "match score" with reviewers like you | Next |
+| Beli | Taste profile and "match score" with reviewers like you | Done |
+| Beli | "Been there" list | Done |
+| Aspect-based sentiment analysis repos | Separate food / service / ambience / value scores | Done |
+| yelp-sentiment-analysis, Yelp "popular dishes" | Rank dishes using the sentiment of sentences that mention them | Done |
+| TasteBuddies | Weight reviews from people with similar taste | Done ("for you" score) |
+| foody, WeEat | Pick a restaurant as a group | Done (group pick) |
+| Foraging Foodie, Menyou | Dietary filters, search by dish | Done |
 | Yulp | Restaurant owners can reply to reviews | Next |
 | Food review apps | Dish photos on reviews | Next (needs file storage) |
 
-API additions: `GET /api/restaurants?occasions=Date%20night&savedOnly=true`,
-`GET /api/me/saved`, `PUT /api/me/saved/{id}`, `DELETE /api/me/saved/{id}`.
+API additions:
+
+- `GET /api/restaurants?occasions=Date%20night&diets=Halal&savedOnly=true&beenOnly=true`
+- `GET /api/me/saved` → `{ want: [ids], been: [ids] }`; `PUT|DELETE /api/me/saved/{id}?list=want|been`
+- `GET /api/me/taste-profile`
+- `GET /api/dishes?q=laksa&lat=..&lon=..&sort=score|distance`
+- `GET|POST /api/groups`, `GET /api/groups/{code}`, `POST /api/groups/{code}/join`, `DELETE /api/groups/{code}/members/me`
+
+Sentiment, aspect and dish scoring are rule-based (`Services/ReviewAnalysis.cs`), so they are free and need no
+API key. They can be swapped for an ML or LLM model later without changing the API.
 
 ## Option A: Docker (PostgreSQL, closest to production)
 

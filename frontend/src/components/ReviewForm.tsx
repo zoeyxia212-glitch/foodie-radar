@@ -1,7 +1,8 @@
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth';
-import type { Meta } from '../types';
+import type { Aspect, Meta } from '../types';
+import { ASPECTS, ASPECT_LABEL } from '../types';
 import { SPICE_LABELS } from './ui';
 
 interface Props {
@@ -92,6 +93,8 @@ export default function ReviewForm({ restaurantId, meta, knownDishes, onCreated,
   const [avoid, setAvoid] = useState<string[]>([]);
   const [tastes, setTastes] = useState<string[]>([]);
   const [occasions, setOccasions] = useState<string[]>([]);
+  const [diets, setDiets] = useState<string[]>([]);
+  const [aspects, setAspects] = useState<Partial<Record<Aspect, number>>>({});
   const [spice, setSpice] = useState<number | null>(null);
   const [priceLevel, setPriceLevel] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -101,6 +104,9 @@ export default function ReviewForm({ restaurantId, meta, knownDishes, onCreated,
     setter((prev) => (prev.includes(value) ? prev.filter((x) => x !== value) : [...prev, value]));
   const toggleTaste = toggleIn(setTastes);
   const toggleOccasion = toggleIn(setOccasions);
+  const toggleDiet = toggleIn(setDiets);
+  const setAspect = (a: Aspect, n: number) =>
+    setAspects((prev) => ({ ...prev, [a]: prev[a] === n ? undefined : n }));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -116,12 +122,19 @@ export default function ReviewForm({ restaurantId, meta, knownDishes, onCreated,
         spiceRating: spice,
         priceLevel,
         occasions,
+        diets,
+        foodRating: aspects.food ?? null,
+        serviceRating: aspects.service ?? null,
+        ambienceRating: aspects.ambience ?? null,
+        valueRating: aspects.value ?? null,
       });
       setText('');
       setRecommended([]);
       setAvoid([]);
       setTastes([]);
       setOccasions([]);
+      setDiets([]);
+      setAspects({});
       setSpice(null);
       setPriceLevel(null);
       onCreated();
@@ -165,6 +178,28 @@ export default function ReviewForm({ restaurantId, meta, knownDishes, onCreated,
         </select>
       </div>
 
+      <div className="picker">
+        <span className="picker-label">📊 Scores (optional)</span>
+        <div className="aspect-inputs">
+          {ASPECTS.map((a) => (
+            <div key={a} className="aspect-input">
+              <span>{ASPECT_LABEL[a]}</span>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={`star-btn ${(aspects[a] ?? 0) >= n ? 'on' : ''}`}
+                  aria-label={`${ASPECT_LABEL[a]} ${n} of 5`}
+                  onClick={() => setAspect(a, n)}
+                >
+                  ★
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
       <DishPicker label="👍 Order" value={recommended} onChange={setRecommended} suggestions={knownDishes} tone="good" />
       <DishPicker label="👎 Skip" value={avoid} onChange={setAvoid} suggestions={knownDishes} tone="bad" />
 
@@ -185,6 +220,17 @@ export default function ReviewForm({ restaurantId, meta, knownDishes, onCreated,
           {meta.occasions.map((o) => (
             <button key={o} type="button" className={`chip occasion ${occasions.includes(o) ? 'on' : ''}`} onClick={() => toggleOccasion(o)}>
               {o}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="picker">
+        <span className="picker-label">🥗 Dietary</span>
+        <div className="chips">
+          {meta.diets.map((d) => (
+            <button key={d} type="button" className={`chip occasion ${diets.includes(d) ? 'on' : ''}`} onClick={() => toggleDiet(d)}>
+              {d}
             </button>
           ))}
         </div>

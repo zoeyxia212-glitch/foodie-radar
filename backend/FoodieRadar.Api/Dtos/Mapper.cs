@@ -1,4 +1,5 @@
 using FoodieRadar.Api.Models;
+using FoodieRadar.Api.Services;
 
 namespace FoodieRadar.Api.Dtos;
 
@@ -51,23 +52,66 @@ public static class Mapper
             r.Longitude,
             distance,
             r.Occasions,
-            sourceRatings);
+            sourceRatings,
+            r.Diets,
+            AspectRatings(r));
     }
 
-    public static RestaurantDetailDto ToDetail(Restaurant r, int? userId, ISet<int> votedReviewIds) => new(
-        ToSummary(r),
-        r.AiVerdict,
-        r.Address,
-        r.Website,
-        r.Phone,
-        r.OpeningHours,
-        r.OsmKey is null ? null : $"https://www.openstreetmap.org/{r.OsmKey}",
-        r.Reviews
-            .OrderByDescending(v => v.CreatedAt)
-            .Select(v => ToDto(v, r.Cuisine, userId, votedReviewIds.Contains(v.Id)))
-            .ToList());
+    /// <summary>Average food / service / ambience / value rating over all reviews that touch each aspect.</summary>
+    public static Dictionary<string, AspectScoreDto> AspectRatings(Restaurant r)
+    {
+        var dishes = r.MustOrder.Concat(r.Avoid).ToList();
+        var perAspect = new Dictionary<string, List<int>>();
+        foreach (var v in r.Reviews)
+            foreach (var (aspect, rating) in AspectAnalyzer.RatingsFor(v, dishes))
+            {
+                if (!perAspect.TryGetValue(aspect, out var list)) perAspect[aspect] = list = new List<int>();
+                list.Add(rating);
+            }
 
-    public static ReviewDto ToDto(Review v, string cuisineKey, int? userId = null, bool votedByMe = false) => new(
+        return CuisineCatalog.Aspects
+            .Where(perAspect.ContainsKey)
+            .ToDictionary(a => a, a => new AspectScoreDto(Math.Round(perAspect[a].Average(), 1), perAspect[a].Count));
+    }
+
+    /// <param name="similarity">Reviewer user id → taste similarity (0-1) to the logged-in user.</param>
+    public static RestaurantDetailDto ToDetail(
+        Restaurant r, int? userId, ISet<int> votedReviewIds, IReadOnlyDictionary<int, double>? similarity = null)
+    {
+        similarity ??= new Dictionary<int, double>();
+        double? Sim(Review v) => v.UserId is { } id && similarity.TryGetValue(id, out var s) ? s : null;
+
+        // Weighted by similarity, only reviewers above the threshold.
+        var matched = r.Reviews
+            .Select(v => (v.Rating, Sim: Sim(v)))
+            .Where(x => x.Sim >= TasteMatchService.Threshold)
+            .ToList();
+        double? matchRating = matched.Count == 0
+            ? null
+            : Math.Round(matched.Sum(x => x.Rating * x.Sim!.Value) / matched.Sum(x => x.Sim!.Value), 1);
+
+        return new RestaurantDetailDto(
+            ToSummary(r),
+            r.AiVerdict,
+            r.Address,
+            r.Website,
+            r.Phone,
+            r.OpeningHours,
+            r.OsmKey is null ? null : $"https://www.openstreetmap.org/{r.OsmKey}",
+            r.Reviews
+                .OrderByDescending(v => v.CreatedAt)
+                .Select(v => ToDto(v, r.Cuisine, userId, votedReviewIds.Contains(v.Id),
+                    Sim(v) is { } s ? (int?)(int)Math.Round(s * 100) : null))
+                .ToList(),
+            DishRanker.Rank(r)
+                .Take(10)
+                .Select(d => new DishScoreDto(d.Name, d.Score, d.Positive, d.Negative, d.Mentions))
+                .ToList(),
+            matchRating,
+            matched.Count);
+    }
+
+    public static ReviewDto ToDto(Review v, string cuisineKey, int? userId = null, bool votedByMe = false, int? tasteMatch = null) => new(
         v.Id,
         v.Source.ToString(),
         v.Author,
@@ -85,7 +129,13 @@ public static class Mapper
         votedByMe,
         userId is not null && v.UserId == userId,
         v.CreatedAt,
-        v.Occasions);
+        v.Occasions,
+        v.Diets,
+        v.FoodRating,
+        v.ServiceRating,
+        v.AmbienceRating,
+        v.ValueRating,
+        tasteMatch);
 }
 
 public static class Geo

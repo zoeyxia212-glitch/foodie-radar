@@ -20,6 +20,9 @@ public class ApiFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("Database__Provider", "Sqlite");
         Environment.SetEnvironmentVariable("SeedDemoData", "true");
         Environment.SetEnvironmentVariable("Jwt__Key", "integration-test-key-0123456789-abcdefghij");
+        // Every test request comes from the same IP; don't let the per-IP limits kick in.
+        Environment.SetEnvironmentVariable("RateLimits__AuthPerMinute", "1000");
+        Environment.SetEnvironmentVariable("RateLimits__WritesPerMinute", "1000");
     }
 
     protected override void Dispose(bool disposing)
@@ -234,7 +237,7 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(Authed(HttpMethod.Put, "/api/me/saved/999999", token))).StatusCode);
 
         var ids = await Json(await _client.SendAsync(Authed(HttpMethod.Get, "/api/me/saved", token)));
-        Assert.Equal(new[] { id }, ids.EnumerateArray().Select(x => x.GetInt32()));
+        Assert.Equal(new[] { id }, ids.GetProperty("want").EnumerateArray().Select(x => x.GetInt32()));
 
         var saved = await Json(await _client.SendAsync(Authed(HttpMethod.Get, "/api/restaurants?savedOnly=true", token)));
         Assert.Equal(1, saved.GetProperty("total").GetInt32());
@@ -242,6 +245,129 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.NoContent, (await _client.SendAsync(Authed(HttpMethod.Delete, $"/api/me/saved/{id}", token))).StatusCode);
         var after = await Json(await _client.SendAsync(Authed(HttpMethod.Get, "/api/me/saved", token)));
-        Assert.Equal(0, after.GetArrayLength());
+        Assert.Equal(0, after.GetProperty("want").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Marking_been_moves_a_place_off_want_and_filters()
+    {
+        var token = await RegisterAsync();
+        var id = await FirstRestaurantIdAsync("thai");
+
+        await _client.SendAsync(Authed(HttpMethod.Put, $"/api/me/saved/{id}", token));
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await _client.SendAsync(Authed(HttpMethod.Put, $"/api/me/saved/{id}?list=been", token))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await _client.SendAsync(Authed(HttpMethod.Put, $"/api/me/saved/{id}?list=nope", token))).StatusCode);
+
+        var lists = await Json(await _client.SendAsync(Authed(HttpMethod.Get, "/api/me/saved", token)));
+        Assert.Equal(0, lists.GetProperty("want").GetArrayLength());
+        Assert.Equal(new[] { id }, lists.GetProperty("been").EnumerateArray().Select(x => x.GetInt32()));
+
+        var been = await Json(await _client.SendAsync(Authed(HttpMethod.Get, "/api/restaurants?beenOnly=true", token)));
+        Assert.Equal(1, been.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task Diet_filter_and_meta_diets()
+    {
+        var meta = await Json(await _client.GetAsync("/api/meta"));
+        Assert.Contains("Halal", meta.GetProperty("diets").EnumerateArray().Select(t => t.GetString()));
+
+        var body = await Json(await _client.GetAsync("/api/restaurants?diets=Halal"));
+        var items = body.GetProperty("items").EnumerateArray().ToList();
+        Assert.NotEmpty(items);
+        Assert.All(items, i => Assert.Contains("Halal", i.GetProperty("diets").EnumerateArray().Select(d => d.GetString())));
+    }
+
+    [Fact]
+    public async Task Aspect_ratings_separate_food_from_service()
+    {
+        // Seeded Harbour Cha Chaan Teng: food praised, service complained about.
+        var body = await Json(await _client.GetAsync("/api/restaurants?cuisines=canton"));
+        var aspects = body.GetProperty("items")[0].GetProperty("aspectRatings");
+        var food = aspects.GetProperty("food").GetProperty("average").GetDouble();
+        var service = aspects.GetProperty("service").GetProperty("average").GetDouble();
+        Assert.True(food > service, $"food {food} should beat service {service}");
+    }
+
+    [Fact]
+    public async Task Detail_includes_ranked_dishes_and_dish_search_finds_them()
+    {
+        var id = await FirstRestaurantIdAsync("malay");
+        var detail = await Json(await _client.GetAsync($"/api/restaurants/{id}"));
+        var dishes = detail.GetProperty("dishes").EnumerateArray().ToList();
+        Assert.NotEmpty(dishes);
+        Assert.Equal("Curry laksa", dishes[0].GetProperty("name").GetString());
+
+        var search = await Json(await _client.GetAsync("/api/dishes?q=laksa"));
+        var hit = search.EnumerateArray().First();
+        Assert.Contains("laksa", hit.GetProperty("dish").GetString()!, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(id, hit.GetProperty("restaurantId").GetInt32());
+    }
+
+    [Fact]
+    public async Task Taste_match_rating_uses_reviewers_like_you()
+    {
+        var me = await RegisterAsync();
+        var twin = await RegisterAsync();
+        var sichuan = (await Json(await _client.GetAsync("/api/restaurants?cuisines=sichuan")))
+            .GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetInt32()).ToList();
+
+        // Both rate the first Sichuan place the same, so their tastes match.
+        foreach (var t in new[] { me, twin })
+            await _client.SendAsync(Authed(HttpMethod.Post, $"/api/restaurants/{sichuan[0]}/reviews", t, new
+            {
+                rating = 5, text = "Proper mala, loved it", tastes = new[] { "Mala" }
+            }));
+
+        // The twin also reviews the second place.
+        await _client.SendAsync(Authed(HttpMethod.Post, $"/api/restaurants/{sichuan[1]}/reviews", twin, new
+        {
+            rating = 2, text = "Not as good this time", tastes = new[] { "Mala" }
+        }));
+
+        var detail = await Json(await _client.SendAsync(Authed(HttpMethod.Get, $"/api/restaurants/{sichuan[1]}", me)));
+        Assert.Equal(2.0, detail.GetProperty("matchRating").GetDouble());
+        Assert.Equal(1, detail.GetProperty("matchReviewCount").GetInt32());
+        var twinReview = detail.GetProperty("reviews").EnumerateArray().First(r => r.GetProperty("text").GetString() == "Not as good this time");
+        Assert.Equal(100, twinReview.GetProperty("tasteMatch").GetInt32());
+
+        var profile = await Json(await _client.SendAsync(Authed(HttpMethod.Get, "/api/me/taste-profile", me)));
+        Assert.Equal(1, profile.GetProperty("reviewCount").GetInt32());
+        Assert.Equal("Mala", profile.GetProperty("tastes")[0].GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task Group_merges_members_want_lists()
+    {
+        var alice = await RegisterAsync();
+        var bob = await RegisterAsync();
+        var korean = await FirstRestaurantIdAsync("korea");
+        var thai = await FirstRestaurantIdAsync("thai");
+
+        await _client.SendAsync(Authed(HttpMethod.Put, $"/api/me/saved/{korean}", alice));
+        await _client.SendAsync(Authed(HttpMethod.Put, $"/api/me/saved/{korean}", bob));
+        await _client.SendAsync(Authed(HttpMethod.Put, $"/api/me/saved/{thai}", bob));
+
+        var created = await _client.SendAsync(Authed(HttpMethod.Post, "/api/groups", alice, new { name = "Friday dinner" }));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var code = (await Json(created)).GetProperty("code").GetString()!;
+
+        // Not a member yet: can't see it
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(Authed(HttpMethod.Get, $"/api/groups/{code}", bob))).StatusCode);
+
+        var joined = await Json(await _client.SendAsync(Authed(HttpMethod.Post, $"/api/groups/{code.ToLowerInvariant()}/join", bob)));
+        Assert.Equal(2, joined.GetProperty("members").GetArrayLength());
+
+        var picks = joined.GetProperty("picks").EnumerateArray().ToList();
+        Assert.Equal(korean, picks[0].GetProperty("restaurant").GetProperty("id").GetInt32());
+        Assert.Equal(2, picks[0].GetProperty("votes").GetInt32());
+        Assert.Equal(1, picks[1].GetProperty("votes").GetInt32());
+
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await _client.SendAsync(Authed(HttpMethod.Delete, $"/api/groups/{code}/members/me", bob))).StatusCode);
+        var mine = await Json(await _client.SendAsync(Authed(HttpMethod.Get, "/api/groups", bob)));
+        Assert.Equal(0, mine.GetArrayLength());
     }
 }

@@ -11,7 +11,7 @@ namespace FoodieRadar.Api.Controllers;
 
 [ApiController]
 [Route("api/restaurants")]
-public class RestaurantsController(AppDbContext db, IReviewInsightService insights) : ControllerBase
+public class RestaurantsController(AppDbContext db, IReviewInsightService insights, TasteMatchService tasteMatch) : ControllerBase
 {
     private const int MaxPageSize = 60;
 
@@ -29,11 +29,14 @@ public class RestaurantsController(AppDbContext db, IReviewInsightService insigh
             q = q.Where(r => r.SpiceLevel >= query.MinSpice);
         if (query.HasReviews)
             q = q.Where(r => r.Reviews.Any());
-        if (query.SavedOnly)
+        if (query.SavedOnly || query.BeenOnly)
         {
             var uid = User.UserId();
             if (uid is null) return Unauthorized();
-            q = q.Where(r => db.SavedRestaurants.Any(s => s.UserId == uid && s.RestaurantId == r.Id));
+            if (query.SavedOnly)
+                q = q.Where(r => db.SavedRestaurants.Any(s => s.UserId == uid && s.RestaurantId == r.Id && s.List == SavedLists.Want));
+            if (query.BeenOnly)
+                q = q.Where(r => db.SavedRestaurants.Any(s => s.UserId == uid && s.RestaurantId == r.Id && s.List == SavedLists.Been));
         }
 
         // Remaining filters and scoring run in memory. Fine for a few thousand rows;
@@ -44,6 +47,8 @@ public class RestaurantsController(AppDbContext db, IReviewInsightService insigh
             list = list.Where(r => tastes.All(t => r.Tastes.Contains(t)));
         if (query.Occasions is { Length: > 0 } occasions)
             list = list.Where(r => occasions.All(o => r.Occasions.Contains(o)));
+        if (query.Diets is { Length: > 0 } diets)
+            list = list.Where(r => diets.All(d => r.Diets.Contains(d)));
 
         if (!string.IsNullOrWhiteSpace(query.Q))
         {
@@ -99,7 +104,13 @@ public class RestaurantsController(AppDbContext db, IReviewInsightService insigh
                 .Select(h => h.ReviewId)
                 .ToListAsync()).ToHashSet();
 
-        return Mapper.ToDetail(r, userId, voted);
+        // "Reviewers like you": similarity of the logged-in user to this restaurant's on-site reviewers.
+        var similarity = userId is null
+            ? new Dictionary<int, double>()
+            : await tasteMatch.SimilarToAsync(userId.Value,
+                r.Reviews.Where(v => v.UserId != null).Select(v => v.UserId!.Value));
+
+        return Mapper.ToDetail(r, userId, voted, similarity);
     }
 
     [HttpPost("{id:int}/reviews")]
@@ -138,6 +149,11 @@ public class RestaurantsController(AppDbContext db, IReviewInsightService insigh
             AvoidDishes = avoid,
             Tastes = (req.Tastes ?? new()).Distinct().ToList(),
             Occasions = (req.Occasions ?? new()).Distinct().ToList(),
+            Diets = (req.Diets ?? new()).Distinct().ToList(),
+            FoodRating = req.FoodRating,
+            ServiceRating = req.ServiceRating,
+            AmbienceRating = req.AmbienceRating,
+            ValueRating = req.ValueRating,
             SpiceRating = req.SpiceRating,
             PriceLevel = req.PriceLevel,
             Highlights = insights.ExtractHighlights(r, text, recommended.Concat(avoid)),
@@ -171,6 +187,15 @@ public class RestaurantsController(AppDbContext db, IReviewInsightService insigh
             e["tastes"] = new[] { "Invalid taste tag" };
         if (req.Occasions is not null && req.Occasions.Any(o => !CuisineCatalog.Occasions.Contains(o)))
             e["occasions"] = new[] { "Invalid \"good for\" tag" };
+        if (req.Diets is not null && req.Diets.Any(d => !CuisineCatalog.Diets.Contains(d)))
+            e["diets"] = new[] { "Invalid dietary option" };
+        foreach (var (name, value) in new[]
+                 {
+                     ("foodRating", req.FoodRating), ("serviceRating", req.ServiceRating),
+                     ("ambienceRating", req.AmbienceRating), ("valueRating", req.ValueRating)
+                 })
+            if (value is < 1 or > 5)
+                e[name] = new[] { "Sub-ratings must be between 1 and 5" };
         if (req.SpiceRating is < 0 or > 5)
             e["spiceRating"] = new[] { "Spice rating must be between 0 and 5" };
         if (req.PriceLevel is < 1 or > 3)

@@ -35,6 +35,15 @@ public static class CuisineCatalog
         "Date night", "Groups", "Family", "Solo", "Quick bite", "Late night", "Cheap eats", "Cash only"
     };
 
+    /// <summary>Dietary options a restaurant can cater for. Filled from OSM diet:* tags and reviewers.</summary>
+    public static readonly IReadOnlyList<string> Diets = new[]
+    {
+        "Vegetarian", "Vegan", "Halal", "Gluten-free"
+    };
+
+    /// <summary>Rating aspects, so a low score caused by service doesn't hide great food.</summary>
+    public static readonly IReadOnlyList<string> Aspects = new[] { "food", "service", "ambience", "value" };
+
     public static readonly IReadOnlyList<string> Areas = new[]
     {
         "North Shore", "Central Auckland", "West Auckland", "East Auckland", "South Auckland"

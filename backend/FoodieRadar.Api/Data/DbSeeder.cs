@@ -85,7 +85,7 @@ public static class DbSeeder
             },
             new Restaurant
             {
-                Name = "Pho Me", EnglishName = "Mum's Pho", Cuisine = "vietnam", Area = "Dominion Rd", Occasions = { "Cheap eats", "Solo" },
+                Name = "Pho Me", EnglishName = "Mum's Pho", Cuisine = "vietnam", Area = "Dominion Rd", Occasions = { "Cheap eats", "Solo" }, Diets = { "Gluten-free" },
                 PriceLevel = 1, SpiceLevel = 1, Tastes = { "Fresh", "Rich broth", "Light" },
                 MustOrder = { "Rare and well-done beef pho", "Banh mi" },
                 Summary = "Vietnamese reviewers give it top marks for a deep beef bone broth. Great value.",
@@ -99,7 +99,7 @@ public static class DbSeeder
             },
             new Restaurant
             {
-                Name = "Bangkok Street", EnglishName = "Bangkok Street", Cuisine = "thai", Area = "North Shore",
+                Name = "Bangkok Street", EnglishName = "Bangkok Street", Cuisine = "thai", Area = "North Shore", Diets = { "Vegetarian" },
                 PriceLevel = 2, SpiceLevel = 3, Tastes = { "Sour", "Sweet", "Mala" },
                 MustOrder = { "Pad thai", "Green curry" }, Avoid = { "Tom yum" },
                 Summary = "Locals love it; Thai reviewers say it is too sweet and not spicy enough.",
@@ -112,7 +112,7 @@ public static class DbSeeder
             },
             new Restaurant
             {
-                Name = "Kopitiam 88", EnglishName = "Kopitiam 88", Cuisine = "malay", Area = "Botany",
+                Name = "Kopitiam 88", EnglishName = "Kopitiam 88", Cuisine = "malay", Area = "Botany", Diets = { "Halal" },
                 PriceLevel = 1, SpiceLevel = 2, Tastes = { "Rich broth", "Bold", "Fresh" },
                 MustOrder = { "Curry laksa", "Nasi lemak", "Hainanese chicken rice" }, Avoid = { "Roti" },
                 Summary = "Malaysian reviewers rate the laksa and nasi lemak; the sambal is made in-house.",

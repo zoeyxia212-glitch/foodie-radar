@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { ReviewSource } from '../types';
-import { SOURCE_LABEL } from '../types';
+import type { Aspect, AspectScore, ReviewSource } from '../types';
+import { ASPECTS, ASPECT_LABEL, SOURCE_LABEL } from '../types';
 
 export const SPICE_LABELS = ['Any', 'Mild+', 'Low+', 'Medium+', 'Hot+', 'Extra hot'];
 
@@ -41,6 +41,67 @@ export function SaveButton({ saved, onClick }: { saved: boolean; onClick: () => 
     </button>
   );
 }
+
+/** Tick toggle for the "been there" list. */
+export function BeenButton({ been, onClick }: { been: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className={`save been ${been ? 'on' : ''}`}
+      aria-pressed={been}
+      aria-label={been ? 'Remove from been-there list' : 'Mark as been there'}
+      title={been ? 'You’ve been here' : 'Mark as been there'}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+    >
+      ✓
+    </button>
+  );
+}
+
+/** Food / service / ambience / value scores, so bad service doesn't hide great food. */
+export function AspectBars({
+  ratings,
+  compact = false,
+}: {
+  ratings: Partial<Record<Aspect, AspectScore>>;
+  compact?: boolean;
+}) {
+  const shown = ASPECTS.filter((a) => ratings[a]);
+  if (shown.length === 0) return null;
+  if (compact) {
+    return (
+      <div className="aspects compact">
+        {shown.map((a) => (
+          <span key={a} className={`aspect ${tone(ratings[a]!.average)}`}>
+            {ASPECT_LABEL[a]} {ratings[a]!.average.toFixed(1)}
+          </span>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="aspects">
+      {shown.map((a) => {
+        const s = ratings[a]!;
+        return (
+          <div className="bar-row" key={a}>
+            <span>{ASPECT_LABEL[a]}</span>
+            <div className="bar">
+              <i className={`aspect-fill ${tone(s.average)}`} style={{ width: `${(s.average / 5) * 100}%` }} />
+            </div>
+            <span>{s.average.toFixed(1)}</span>
+            <span className="bar-avg">{s.count} review{s.count === 1 ? '' : 's'}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export const tone = (avg: number) => (avg >= 4 ? 'good' : avg < 3 ? 'bad' : 'mid');
 
 export function Stars({ n }: { n: number }) {
   return <span className="stars">{'★'.repeat(n) + '☆'.repeat(5 - n)}</span>;

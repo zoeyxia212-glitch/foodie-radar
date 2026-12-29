@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth';
-import type { Meta, RestaurantDetail, Review, ReviewSource } from '../types';
-import { SOURCE_LABEL } from '../types';
+import type { Meta, RestaurantDetail, Review, ReviewSource, SavedList } from '../types';
+import { ASPECTS, ASPECT_LABEL, SOURCE_LABEL } from '../types';
 import ReviewForm from './ReviewForm';
-import { Chili, Highlighted, SaveButton, SourceBadge, Stars, fmt, metaLine, price } from './ui';
+import { AspectBars, BeenButton, Chili, Highlighted, SaveButton, SourceBadge, Stars, fmt, metaLine, price } from './ui';
 
 interface Props {
   id: number;
   meta: Meta;
   defaultNative: boolean;
   saved: boolean;
-  onToggleSave: (id: number) => void;
+  been: boolean;
+  onToggleList: (id: number, list: SavedList) => void;
   onClose: () => void;
   onChanged: () => void;
 }
@@ -27,6 +28,11 @@ const SORTERS: Record<ReviewSort, (a: Review, b: Review) => number> = {
   low: (a, b) => a.rating - b.rating,
 };
 
+const subRatings = (v: Review): [string, number][] =>
+  ASPECTS.map((a) => [ASPECT_LABEL[a], v[`${a}Rating` as const]] as [string, number | null]).filter(
+    (x): x is [string, number] => x[1] !== null,
+  );
+
 function ReviewItem({ v, onHelpful }: { v: Review; onHelpful: (id: number) => void }) {
   const voted = v.votedByMe;
   return (
@@ -36,13 +42,18 @@ function ReviewItem({ v, onHelpful }: { v: Review; onHelpful: (id: number) => vo
         <b>{v.author}</b>
         {v.isMine && <span className="demo">You</span>}
         <span className={`origin ${v.isNative ? 'native' : ''}`}>from {v.reviewerOrigin}</span>
+        {v.tasteMatch !== null && (
+          <span className={`match ${v.tasteMatch >= 60 ? 'high' : ''}`} title="How similar this reviewer’s taste is to yours">
+            {v.tasteMatch}% taste match
+          </span>
+        )}
         <Stars n={v.rating} />
         <span className="muted">{new Date(v.createdAt).toLocaleDateString('en-NZ')}</span>
       </div>
       <p>
         <Highlighted text={v.text} phrases={v.highlights} />
       </p>
-      {(v.recommendedDishes.length > 0 || v.avoidDishes.length > 0 || v.tastes.length > 0 || v.occasions.length > 0 || v.spiceRating !== null) && (
+      {(v.recommendedDishes.length > 0 || v.avoidDishes.length > 0 || v.tastes.length > 0 || v.occasions.length > 0 || v.diets.length > 0 || subRatings(v).length > 0 || v.spiceRating !== null) && (
         <div className="review-tags">
           {v.recommendedDishes.map((d) => (
             <span key={`r-${d}`} className="dish">👍 {d}</span>
@@ -55,6 +66,12 @@ function ReviewItem({ v, onHelpful }: { v: Review; onHelpful: (id: number) => vo
           ))}
           {v.occasions.map((o) => (
             <span key={`o-${o}`} className="tag occasion">{o}</span>
+          ))}
+          {v.diets.map((d) => (
+            <span key={`d-${d}`} className="tag diet">{d}</span>
+          ))}
+          {subRatings(v).map(([label, n]) => (
+            <span key={`s-${label}`} className="tag">{label} {n}/5</span>
           ))}
           {v.spiceRating !== null && <Chili level={v.spiceRating} />}
         </div>
@@ -70,7 +87,7 @@ function ReviewItem({ v, onHelpful }: { v: Review; onHelpful: (id: number) => vo
   );
 }
 
-export default function RestaurantModal({ id, meta, defaultNative, saved, onToggleSave, onClose, onChanged }: Props) {
+export default function RestaurantModal({ id, meta, defaultNative, saved, been, onToggleList, onClose, onChanged }: Props) {
   const [detail, setDetail] = useState<RestaurantDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(defaultNative ? 'native' : 'all');
@@ -136,7 +153,8 @@ export default function RestaurantModal({ id, meta, defaultNative, saved, onTogg
                 </div>
               </div>
               <div className="card-actions">
-                <SaveButton saved={saved} onClick={() => onToggleSave(r.id)} />
+                <SaveButton saved={saved} onClick={() => onToggleList(r.id, 'want')} />
+                <BeenButton been={been} onClick={() => onToggleList(r.id, 'been')} />
                 <button className="close" onClick={onClose} aria-label="Close">×</button>
               </div>
             </div>
@@ -158,11 +176,14 @@ export default function RestaurantModal({ id, meta, defaultNative, saved, onTogg
               {r.summary && <div className="ai-summary">{r.summary}</div>}
             </div>
 
-            {r.occasions.length > 0 && (
+            {(r.occasions.length > 0 || r.diets.length > 0) && (
               <div className="tags" style={{ marginTop: 12 }}>
                 <span className="muted small">Good for:</span>
                 {r.occasions.map((o) => (
                   <span key={o} className="tag occasion">{o}</span>
+                ))}
+                {r.diets.map((d) => (
+                  <span key={d} className="tag diet">{d}</span>
                 ))}
               </div>
             )}
@@ -207,7 +228,41 @@ export default function RestaurantModal({ id, meta, defaultNative, saved, onTogg
                 <div className="n">{fmt(r.overallRating)}</div>
                 <div className="l">Rating from all reviewers</div>
               </div>
+              {user && (
+                <div className="score match" title="Weighted by how similar each reviewer’s taste is to yours">
+                  <div className="n">{fmt(detail?.matchRating ?? null)}</div>
+                  <div className="l">
+                    {detail?.matchReviewCount
+                      ? `For you · ${detail.matchReviewCount} reviewer${detail.matchReviewCount === 1 ? '' : 's'} like you`
+                      : 'For you · review a few places to unlock'}
+                  </div>
+                </div>
+              )}
             </div>
+
+            {Object.keys(r.aspectRatings).length > 0 && (
+              <section className="modal-section">
+                <h3>How it scores</h3>
+                <AspectBars ratings={r.aspectRatings} />
+                <p className="muted small">Uses reviewers’ sub-ratings, or reads them from the review text.</p>
+              </section>
+            )}
+
+            {(detail?.dishes.length ?? 0) > 0 && (
+              <section className="modal-section">
+                <h3>Dish ranking</h3>
+                <ol className="dish-rank">
+                  {detail!.dishes.map((d) => (
+                    <li key={d.name} className={d.score > 0 ? 'good' : d.score < 0 ? 'bad' : ''}>
+                      <span className="dish-name">{d.name}</span>
+                      <span className="muted small">
+                        👍 {d.positive} · 👎 {d.negative} · {d.mentions} mention{d.mentions === 1 ? '' : 's'}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
 
             <div className="review-toolbar">
               <div className="chips">
