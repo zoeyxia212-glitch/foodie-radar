@@ -35,6 +35,9 @@ public class Restaurant
     /// <summary>"Good for" tags aggregated from reviews, e.g. "Date night".</summary>
     public List<string> Occasions { get; set; } = new();
 
+    /// <summary>Dietary options, e.g. "Vegetarian". Only ever added to, from OSM tags and reviews.</summary>
+    public List<string> Diets { get; set; } = new();
+
     public string Summary { get; set; } = "";
     public string AiVerdict { get; set; } = "";
 

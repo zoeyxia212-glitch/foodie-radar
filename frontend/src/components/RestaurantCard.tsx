@@ -1,14 +1,15 @@
-import type { RestaurantSummary, ReviewSource } from '../types';
-import { Chili, SaveButton, SourceBadge, fmt, metaLine, price } from './ui';
+import type { RestaurantSummary, ReviewSource, SavedList } from '../types';
+import { AspectBars, BeenButton, Chili, SaveButton, SourceBadge, fmt, metaLine, price } from './ui';
 
 interface Props {
   r: RestaurantSummary;
   onOpen: (id: number) => void;
   saved: boolean;
-  onToggleSave: (id: number) => void;
+  been: boolean;
+  onToggleList: (id: number, list: SavedList) => void;
 }
 
-export default function RestaurantCard({ r, onOpen, saved, onToggleSave }: Props) {
+export default function RestaurantCard({ r, onOpen, saved, been, onToggleList }: Props) {
   const sources = Object.entries(r.sourceCounts) as [ReviewSource, number][];
 
   return (
@@ -29,7 +30,8 @@ export default function RestaurantCard({ r, onOpen, saved, onToggleSave }: Props
           </div>
         </div>
         <div className="card-actions">
-          <SaveButton saved={saved} onClick={() => onToggleSave(r.id)} />
+          <SaveButton saved={saved} onClick={() => onToggleList(r.id, 'want')} />
+          <BeenButton been={been} onClick={() => onToggleList(r.id, 'been')} />
           <div className="flag">{r.flag}</div>
         </div>
       </div>
@@ -67,7 +69,12 @@ export default function RestaurantCard({ r, onOpen, saved, onToggleSave }: Props
         {r.occasions.map((o) => (
           <span key={o} className="tag occasion">{o}</span>
         ))}
+        {r.diets.map((d) => (
+          <span key={d} className="tag diet">{d}</span>
+        ))}
       </div>
+
+      <AspectBars ratings={r.aspectRatings} compact />
 
       <div className="card-foot">
         <Chili level={r.spiceLevel} />

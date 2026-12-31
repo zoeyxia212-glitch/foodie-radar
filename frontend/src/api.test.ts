@@ -7,10 +7,12 @@ const filters: Filters = {
   tastes: ['Mala'],
   areas: [],
   occasions: ['Date night', 'Groups'],
+  diets: ['Halal'],
   minSpice: 3,
   nativeOnly: true,
   hasReviews: false,
   savedOnly: true,
+  beenOnly: false,
   q: '  laksa ',
   sort: 'native',
 };
@@ -40,6 +42,8 @@ describe('api.restaurants', () => {
     expect(url.searchParams.has('hasReviews')).toBe(false);
     expect(url.searchParams.getAll('occasions')).toEqual(['Date night', 'Groups']);
     expect(url.searchParams.get('savedOnly')).toBe('true');
+    expect(url.searchParams.get('diets')).toBe('Halal');
+    expect(url.searchParams.has('beenOnly')).toBe(false);
     expect(url.searchParams.get('q')).toBe('laksa');
     expect(url.searchParams.get('page')).toBe('2');
     expect(url.searchParams.get('lat')).toBe('-36.84850');
@@ -54,9 +58,38 @@ describe('want-to-try list', () => {
     await expect(api.save(7)).resolves.toBeUndefined();
     await expect(api.unsave(7)).resolves.toBeUndefined();
 
-    expect(fn.mock.calls[0][0]).toBe('/api/me/saved/7');
+    expect(fn.mock.calls[0][0]).toBe('/api/me/saved/7?list=want');
     expect(fn.mock.calls[0][1].method).toBe('PUT');
     expect(fn.mock.calls[1][1].method).toBe('DELETE');
+  });
+
+  it('can target the been-there list', async () => {
+    const fn = vi.fn().mockImplementation(() => Promise.resolve(new Response(null, { status: 204 })));
+    vi.stubGlobal('fetch', fn);
+
+    await api.save(3, 'been');
+    expect(fn.mock.calls[0][0]).toBe('/api/me/saved/3?list=been');
+  });
+});
+
+describe('dish search and groups', () => {
+  it('builds the dish search query', async () => {
+    const fetchMock = mockFetch(200, []);
+    await api.dishes(' laksa ', { lat: -36.8, lon: 174.7 }, 'distance');
+
+    const url = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost');
+    expect(url.pathname).toBe('/api/dishes');
+    expect(url.searchParams.get('q')).toBe('laksa');
+    expect(url.searchParams.get('sort')).toBe('distance');
+    expect(url.searchParams.get('lat')).toBe('-36.80000');
+  });
+
+  it('joins a group by its trimmed code', async () => {
+    const fetchMock = mockFetch(200, { code: 'K7Q2MX', name: 'x', isOwner: false, members: [], picks: [] });
+    await api.joinGroup(' K7Q2MX ');
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/groups/K7Q2MX/join');
+    expect(fetchMock.mock.calls[0][1].method).toBe('POST');
   });
 });
 
@@ -66,6 +99,7 @@ describe('error handling', () => {
 
     await expect(api.addReview(1, {
       rating: 9, text: 'x', recommendedDishes: [], avoidDishes: [], tastes: [], spiceRating: null, priceLevel: null, occasions: [],
+      diets: [], foodRating: null, serviceRating: null, ambienceRating: null, valueRating: null,
     })).rejects.toThrow('Rating must be between 1 and 5');
   });
 

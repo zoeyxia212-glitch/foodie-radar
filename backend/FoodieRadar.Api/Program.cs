@@ -37,6 +37,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 });
 
 builder.Services.AddScoped<IReviewInsightService, KeywordInsightService>();
+builder.Services.AddScoped<TasteMatchService>();
 
 builder.Services.AddHttpClient<OsmImporter>(c =>
 {
@@ -71,15 +72,18 @@ builder.Services
 builder.Services.AddAuthorization();
 
 // ---------- Rate limiting (per IP) ----------
+// Per-IP limits per minute. Overridable (e.g. RateLimits__AuthPerMinute) so integration tests aren't throttled.
+var authPerMinute = builder.Configuration.GetValue("RateLimits:AuthPerMinute", 10);
+var writesPerMinute = builder.Configuration.GetValue("RateLimits:WritesPerMinute", 30);
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = authPerMinute, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy("writes", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = writesPerMinute, Window = TimeSpan.FromMinutes(1) }));
 });
 
 builder.Services.AddEndpointsApiExplorer();

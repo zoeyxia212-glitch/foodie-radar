@@ -11,8 +11,14 @@ public class RestaurantQuery
     /// <summary>"Good for" tags; a restaurant must have all of them.</summary>
     public string[]? Occasions { get; set; }
 
+    /// <summary>Dietary options; a restaurant must cater for all of them.</summary>
+    public string[]? Diets { get; set; }
+
     /// <summary>Only the logged-in user's "want to try" list. Requires a token.</summary>
     public bool SavedOnly { get; set; }
+
+    /// <summary>Only the logged-in user's "been there" list. Requires a token.</summary>
+    public bool BeenOnly { get; set; }
     public int MinSpice { get; set; }
 
     /// <summary>Only return restaurants that have at least one native reviewer.</summary>
@@ -67,7 +73,48 @@ public record RestaurantSummaryDto(
     double? DistanceKm,
     List<string> Occasions,
     // Average rating per review source, e.g. { "Google": 3.8, "Reddit": 4.5 }
-    Dictionary<string, double> SourceRatings);
+    Dictionary<string, double> SourceRatings,
+    List<string> Diets,
+    // Food / service / ambience / value, from sub-ratings or estimated from review text
+    Dictionary<string, AspectScoreDto> AspectRatings);
+
+public record AspectScoreDto(double Average, int Count);
+
+public record DishScoreDto(string Name, int Score, int Positive, int Negative, int Mentions);
+
+/// <summary>One dish at one restaurant, for the cross-restaurant dish search.</summary>
+public record DishResultDto(
+    string Dish,
+    int Score,
+    int Positive,
+    int Negative,
+    int Mentions,
+    int RestaurantId,
+    string RestaurantName,
+    string Suburb,
+    string CuisineName,
+    string Flag,
+    double? DistanceKm);
+
+public record SavedListsDto(List<int> Want, List<int> Been);
+
+public record TagCountDto(string Name, int Count);
+
+public record TasteProfileDto(
+    int ReviewCount,
+    double? AverageRating,
+    double? AverageSpice,
+    List<TagCountDto> Tastes,
+    List<TagCountDto> Cuisines,
+    List<TagCountDto> FavouriteDishes,
+    int WantCount,
+    int BeenCount);
+
+public record CreateGroupRequest(string? Name);
+public record GroupMemberDto(int Id, string DisplayName, string Origin);
+public record GroupPickDto(RestaurantSummaryDto Restaurant, int Votes, List<string> WantedBy, List<string> BeenBy);
+public record GroupSummaryDto(string Code, string Name, int MemberCount, bool IsOwner);
+public record GroupDto(string Code, string Name, bool IsOwner, List<GroupMemberDto> Members, List<GroupPickDto> Picks);
 
 public record ReviewDto(
     int Id,
@@ -87,7 +134,14 @@ public record ReviewDto(
     bool VotedByMe,
     bool IsMine,
     DateTime CreatedAt,
-    List<string> Occasions);
+    List<string> Occasions,
+    List<string> Diets,
+    int? FoodRating,
+    int? ServiceRating,
+    int? AmbienceRating,
+    int? ValueRating,
+    // 0-100 taste similarity to the logged-in user; null when unknown
+    int? TasteMatch);
 
 public record RestaurantDetailDto(
     RestaurantSummaryDto Restaurant,
@@ -97,7 +151,11 @@ public record RestaurantDetailDto(
     string? Phone,
     string? OpeningHours,
     string? OsmUrl,
-    List<ReviewDto> Reviews);
+    List<ReviewDto> Reviews,
+    List<DishScoreDto> Dishes,
+    // Rating from reviewers whose taste matches the logged-in user's; null when not enough data
+    double? MatchRating,
+    int MatchReviewCount);
 
 /// <summary>Author and origin come from the logged-in user's profile.</summary>
 public record CreateReviewRequest(
@@ -108,11 +166,17 @@ public record CreateReviewRequest(
     List<string>? Tastes = null,
     int? SpiceRating = null,
     int? PriceLevel = null,
-    List<string>? Occasions = null);
+    List<string>? Occasions = null,
+    List<string>? Diets = null,
+    int? FoodRating = null,
+    int? ServiceRating = null,
+    int? AmbienceRating = null,
+    int? ValueRating = null);
 
 public record MetaDto(
     IEnumerable<CuisineInfo> Cuisines,
     IEnumerable<string> Tastes,
     IEnumerable<string> Areas,
     IEnumerable<string> Origins,
-    IEnumerable<string> Occasions);
+    IEnumerable<string> Occasions,
+    IEnumerable<string> Diets);

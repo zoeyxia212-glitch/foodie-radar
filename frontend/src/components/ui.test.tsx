@@ -1,6 +1,6 @@
 import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { Chili, Highlighted, SaveButton, Stars, fmt, metaLine, price } from './ui';
+import { AspectBars, Chili, Highlighted, SaveButton, Stars, fmt, metaLine, price } from './ui';
 
 describe('formatting helpers', () => {
   it('price shows one $ per level and nothing when unknown', () => {
@@ -71,5 +71,22 @@ describe('<SaveButton>', () => {
     fireEvent.click(btn);
     expect(onClick).toHaveBeenCalledOnce();
     expect(onCard).not.toHaveBeenCalled();
+  });
+});
+
+describe('<AspectBars>', () => {
+  it('shows only aspects with data, in a fixed order, coloured by score', () => {
+    const { container } = render(
+      <AspectBars compact ratings={{ service: { average: 1.5, count: 2 }, food: { average: 4.5, count: 3 } }} />,
+    );
+    const chips = [...container.querySelectorAll('.aspect')];
+    expect(chips.map((c) => c.textContent)).toEqual(['Food 4.5', 'Service 1.5']);
+    expect(chips[0].className).toContain('good');
+    expect(chips[1].className).toContain('bad');
+  });
+
+  it('renders nothing without ratings', () => {
+    const { container } = render(<AspectBars ratings={{}} />);
+    expect(container.innerHTML).toBe('');
   });
 });
