@@ -59,7 +59,7 @@ API key. They can be swapped for an ML or LLM model later without changing the A
 | API (.NET) | Render, Docker | Sleeps after 15 min idle; first request then takes about a minute |
 | Database | Neon Postgres | 1 GB, no expiry (Render's free Postgres expires after 30 days) |
 
-1. **Migration (once, locally):** `dotnet tool install --global dotnet-ef --version 8.*`, then in
+1. **Migration (once, locally):** `dotnet tool install --global dotnet-ef --version "8.*"`, then in
    `backend/FoodieRadar.Api` run `dotnet ef migrations add InitialCreate` and commit the `Migrations/` folder.
 2. **Neon:** create a project in the Singapore region (next to Render's) and copy the connection details as
    `Host=...;Database=...;Username=...;Password=...;SSL Mode=Require`.
@@ -77,7 +77,7 @@ Prerequisites: Docker Desktop, .NET 8 SDK (only to create the first migration).
 
 ```bash
 # 1. Create the initial migration ONCE (generates backend/FoodieRadar.Api/Migrations/; commit it)
-dotnet tool install --global dotnet-ef --version 8.*
+dotnet tool install --global dotnet-ef --version "8.*"
 cd backend/FoodieRadar.Api
 dotnet ef migrations add InitialCreate
 cd ../..
