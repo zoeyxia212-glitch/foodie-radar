@@ -51,13 +51,33 @@ API additions:
 Sentiment, aspect and dish scoring are rule-based (`Services/ReviewAnalysis.cs`), so they are free and need no
 API key. They can be swapped for an ML or LLM model later without changing the API.
 
+## Deploy for free (Cloudflare Pages + Render + Neon)
+
+| Part | Host | Free tier notes |
+| --- | --- | --- |
+| Frontend (React) | Cloudflare Pages | Static site, global CDN |
+| API (.NET) | Render, Docker | Sleeps after 15 min idle; first request then takes about a minute |
+| Database | Neon Postgres | 1 GB, no expiry (Render's free Postgres expires after 30 days) |
+
+1. **Migration (once, locally):** `dotnet tool install --global dotnet-ef --version "8.*"`, then in
+   `backend/FoodieRadar.Api` run `dotnet ef migrations add InitialCreate` and commit the `Migrations/` folder.
+2. **Neon:** create a project in the Singapore region (next to Render's) and copy the connection details as
+   `Host=...;Database=...;Username=...;Password=...;SSL Mode=Require`.
+3. **Render:** New → Blueprint → this repo (uses `render.yaml`). Fill in `ConnectionStrings__Default` with the
+   Neon string, and `Cors__Origins__0` with the Pages URL from step 4 (you can update it afterwards).
+   Check `https://<your-api>.onrender.com/health`.
+4. **Cloudflare Pages:** Workers & Pages → Create → Pages → connect the GitHub repo. Root directory `frontend`,
+   build command `npm run build`, output directory `dist`, environment variables
+   `VITE_API_BASE=https://<your-api>.onrender.com` and `NODE_VERSION=20`.
+5. Pushing to the production branch redeploys both automatically.
+
 ## Option A: Docker (PostgreSQL, closest to production)
 
 Prerequisites: Docker Desktop, .NET 8 SDK (only to create the first migration).
 
 ```bash
 # 1. Create the initial migration ONCE (generates backend/FoodieRadar.Api/Migrations/; commit it)
-dotnet tool install --global dotnet-ef --version 8.*
+dotnet tool install --global dotnet-ef --version "8.*"
 cd backend/FoodieRadar.Api
 dotnet ef migrations add InitialCreate
 cd ../..

@@ -1,0 +1,30 @@
+# Render Blueprint for the API (free plan). In Render: New → Blueprint → pick this repo.
+# The frontend is deployed separately to Cloudflare Pages; the database is Neon (free Postgres).
+services:
+  - type: web
+    name: foodie-radar-api
+    runtime: docker
+    plan: free
+    region: singapore          # closest Render region to New Zealand
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: PORT
+        value: "8080"
+      - key: Database__Provider
+        value: Postgres
+      # Neon connection string, e.g.
+      # Host=ep-xxx.ap-southeast-1.aws.neon.tech;Database=neondb;Username=neondb_owner;Password=...;SSL Mode=Require
+      - key: ConnectionStrings__Default
+        sync: false
+      - key: Jwt__Key
+        generateValue: true
+      # Your Cloudflare Pages URL, e.g. https://foodie-radar.pages.dev
+      - key: Cors__Origins__0
+        sync: false
+      - key: SeedDemoData
+        value: "true"
