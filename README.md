@@ -1,5 +1,7 @@
 # Foodie Radar
 
+**Live:** https://foodie-radar.zoeyxia212.workers.dev (the free API sleeps when idle, so the first load can take a minute)
+
 Multi-source restaurant review aggregator with filters by cuisine/country, taste, spice level, area, and an **"only native reviewers"** authenticity score.
 
 - **Frontend:** React 18 + TypeScript + Vite
@@ -21,6 +23,7 @@ Multi-source restaurant review aggregator with filters by cuisine/country, taste
 - **Group pick**: create a group, share the code, and everyone's want-to-try lists merge into one ranked shortlist
 - **Dietary filters**: vegetarian, vegan, halal, gluten-free (from OSM `diet:*` tags and reviewers)
 - Structured reviews: dishes to order / skip, taste, spice, price, "good for" tags; these roll up into the restaurant profile
+- Links to each restaurant's Google Maps and RedNote search, instead of copying their reviews
 - Map view, "near me" sorting, helpful votes
 
 ### Ideas borrowed from similar products
@@ -51,11 +54,11 @@ API additions:
 Sentiment, aspect and dish scoring are rule-based (`Services/ReviewAnalysis.cs`), so they are free and need no
 API key. They can be swapped for an ML or LLM model later without changing the API.
 
-## Deploy for free (Cloudflare Pages + Render + Neon)
+## Deploy for free (Cloudflare Workers + Render + Neon)
 
 | Part | Host | Free tier notes |
 | --- | --- | --- |
-| Frontend (React) | Cloudflare Pages | Static site, global CDN |
+| Frontend (React) | Cloudflare Workers (static assets) | Static site, global CDN |
 | API (.NET) | Render, Docker | Sleeps after 15 min idle; first request then takes about a minute |
 | Database | Neon Postgres | 1 GB, no expiry (Render's free Postgres expires after 30 days) |
 
@@ -64,11 +67,12 @@ API key. They can be swapped for an ML or LLM model later without changing the A
 2. **Neon:** create a project in the Singapore region (next to Render's) and copy the connection details as
    `Host=...;Database=...;Username=...;Password=...;SSL Mode=Require`.
 3. **Render:** New → Blueprint → this repo (uses `render.yaml`). Fill in `ConnectionStrings__Default` with the
-   Neon string, and `Cors__Origins__0` with the Pages URL from step 4 (you can update it afterwards).
+   Neon string, and `Cors__Origins__0` with the frontend URL from step 4 (you can update it afterwards).
    Check `https://<your-api>.onrender.com/health`.
-4. **Cloudflare Pages:** Workers & Pages → Create → Pages → connect the GitHub repo. Root directory `frontend`,
-   build command `npm run build`, output directory `dist`, environment variables
-   `VITE_API_BASE=https://<your-api>.onrender.com` and `NODE_VERSION=20`.
+4. **Cloudflare Workers:** Workers & Pages → Create → import the GitHub repo. In the build settings use root directory
+   `frontend`, build command `npm run build`, deploy command
+   `npx wrangler deploy --assets ./dist --name foodie-radar --compatibility-date 2026-12-01`, and the **build** variable
+   `VITE_API_BASE=https://<your-api>.onrender.com`.
 5. Pushing to the production branch redeploys both automatically.
 
 ## Option A: Docker (PostgreSQL, closest to production)
