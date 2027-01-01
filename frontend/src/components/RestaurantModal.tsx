@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import type { Meta, RestaurantDetail, Review, ReviewSource, SavedList } from '../types';
+import { reviewLinks } from '../reviewLinks';
 import { ASPECTS, ASPECT_LABEL, SOURCE_LABEL } from '../types';
 import ReviewForm from './ReviewForm';
 import { AspectBars, BeenButton, Chili, Highlighted, SaveButton, SourceBadge, Stars, fmt, metaLine, price } from './ui';
@@ -169,6 +170,14 @@ export default function RestaurantModal({ id, meta, defaultNative, saved, been, 
                 )}
                 {detail?.osmUrl && <a href={detail.osmUrl} target="_blank" rel="noreferrer">View on OpenStreetMap</a>}
               </div>
+              {reviewLinks(r, detail?.address).length > 0 && (
+                <div className="links review-links">
+                  <span className="muted">Read reviews on:</span>
+                  {reviewLinks(r, detail?.address).map((l) => (
+                    <a key={l.label} href={l.url} target="_blank" rel="noreferrer">{l.label} ↗</a>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="ai">

@@ -1,5 +1,5 @@
 # Render Blueprint for the API (free plan). In Render: New → Blueprint → pick this repo.
-# The frontend is deployed separately to Cloudflare Pages; the database is Neon (free Postgres).
+# The frontend is deployed separately to Cloudflare Workers; the database is Neon (free Postgres).
 services:
   - type: web
     name: foodie-radar-api
@@ -23,7 +23,7 @@ services:
         sync: false
       - key: Jwt__Key
         generateValue: true
-      # Your Cloudflare Pages URL, e.g. https://foodie-radar.pages.dev
+      # Your frontend URL (no trailing slash), e.g. https://foodie-radar.<account>.workers.dev
       - key: Cors__Origins__0
         sync: false
       - key: SeedDemoData
