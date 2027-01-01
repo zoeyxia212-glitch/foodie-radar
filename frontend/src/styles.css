@@ -289,3 +289,5 @@ select { padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); b
   .group-forms { grid-template-columns: 1fr; }
   .page, .page-tabs { padding-left: 16px; padding-right: 16px; }
 }
+
+.notice { background: #fff4d6; color: #6b4a00; padding: 10px 16px; text-align: center; }

@@ -48,9 +48,61 @@ export class ApiError extends Error {
   }
 }
 
+// ---------- waking up the free server ----------
+// The API host sleeps when idle and takes about a minute to start. Until then requests fail:
+// either 502/503/504, or a network error because the host's own error page has no CORS headers.
+const RETRY_EVERY_MS = 4000;
+const GIVE_UP_AFTER_MS = 90_000;
+const SLOW_AFTER_MS = 3000;
+
+let slowRequests = 0;
+const wakingListeners = new Set<(waking: boolean) => void>();
+
+/** Calls back with true while any read is waiting on a sleeping server. Returns an unsubscribe function. */
+export function onServerWaking(listener: (waking: boolean) => void): () => void {
+  wakingListeners.add(listener);
+  listener(slowRequests > 0);
+  return () => {
+    wakingListeners.delete(listener);
+  };
+}
+
+function changeSlowRequests(by: number) {
+  slowRequests += by;
+  wakingListeners.forEach((l) => l(slowRequests > 0));
+}
+
+/** fetch that keeps retrying reads while the server starts. Writes are never repeated. */
+async function fetchWhenAwake(url: string, init: RequestInit): Promise<Response> {
+  if (init.method && init.method !== 'GET') return fetch(url, init);
+
+  const startedAt = Date.now();
+  let markedSlow = false;
+  const slowTimer = setTimeout(() => {
+    markedSlow = true;
+    changeSlowRequests(1);
+  }, SLOW_AFTER_MS);
+
+  try {
+    for (;;) {
+      const outOfTime = Date.now() - startedAt >= GIVE_UP_AFTER_MS;
+      try {
+        const res = await fetch(url, init);
+        if (outOfTime || ![502, 503, 504].includes(res.status)) return res;
+      } catch (e) {
+        if (outOfTime) throw e;
+      }
+      await new Promise((resolve) => setTimeout(resolve, RETRY_EVERY_MS));
+    }
+  } finally {
+    clearTimeout(slowTimer);
+    if (markedSlow) changeSlowRequests(-1);
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = tokenStore.get();
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await fetchWhenAwake(`${BASE}${path}`, {
     ...init,
     headers: {
       'Content-Type': 'application/json',

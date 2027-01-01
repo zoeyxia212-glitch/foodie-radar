@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, api } from './api';
+import { ApiError, api, onServerWaking } from './api';
 import type { Filters } from './types';
 
 const filters: Filters = {
@@ -25,7 +25,10 @@ function mockFetch(status: number, body: unknown) {
   return fn;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe('api.restaurants', () => {
   it('turns filters into the query string the backend expects', async () => {
@@ -109,5 +112,46 @@ describe('error handling', () => {
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).status).toBe(401);
     expect((err as ApiError).message).toBe('Please log in first');
+  });
+});
+
+describe('sleeping server', () => {
+  const ok = () => new Response('[]', { status: 200 });
+
+  it('retries reads until the server is up, and reports that it is waking', async () => {
+    vi.useFakeTimers();
+    const fn = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(new Response('', { status: 503 }))
+      .mockImplementation(() => Promise.resolve(ok()));
+    vi.stubGlobal('fetch', fn);
+    const states: boolean[] = [];
+    const stop = onServerWaking((w) => states.push(w));
+
+    const result = api.groups();
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    await expect(result).resolves.toEqual([]);
+    expect(fn).toHaveBeenCalledTimes(3);
+    expect(states).toEqual([false, true, false]);
+    stop();
+  });
+
+  it('gives up after a while', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+
+    const result = expect(api.groups()).rejects.toThrow('Failed to fetch');
+    await vi.advanceTimersByTimeAsync(120_000);
+    await result;
+  });
+
+  it('never repeats writes', async () => {
+    const fn = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+    vi.stubGlobal('fetch', fn);
+
+    await expect(api.createGroup('Friday dinner')).rejects.toThrow('Failed to fetch');
+    expect(fn).toHaveBeenCalledTimes(1);
   });
 });

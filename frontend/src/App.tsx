@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { api } from './api';
+import { api, onServerWaking } from './api';
 import { useAuth } from './auth';
 import AuthModal from './components/AuthModal';
 import FilterPanel from './components/FilterPanel';
@@ -57,6 +57,7 @@ export default function App() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [waking, setWaking] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
   const [view, setView] = useState<'list' | 'map'>('list');
   const [here, setHere] = useState<LatLon | null>(null);
@@ -66,6 +67,8 @@ export default function App() {
   const [pageTab, setPageTab] = useState<Page>('restaurants');
 
   const debounced = useDebounced(filters, 250);
+
+  useEffect(() => onServerWaking(setWaking), []);
 
   const reloadLists = useCallback(() => {
     api
@@ -216,6 +219,12 @@ export default function App() {
         </div>
       </header>
 
+      {waking && (
+        <div className="notice" role="status">
+          ☕ Waking up the server. The first visit can take up to a minute, then it's quick.
+        </div>
+      )}
+
       <nav className="page-tabs">
         {PAGES.map(([key, label]) => (
           <button key={key} type="button" className={pageTab === key ? 'on' : ''} onClick={() => setPageTab(key)}>
@@ -279,7 +288,7 @@ export default function App() {
             </div>
           )}
 
-          {!loading && list.length === 0 ? (
+          {error && list.length === 0 ? null : !loading && list.length === 0 ? (
             <div className="empty">
               {filters.savedOnly
                 ? 'Nothing on your want-to-try list yet. Tap ♡ on a restaurant to save it.'
