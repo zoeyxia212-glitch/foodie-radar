@@ -46,6 +46,21 @@ public record AuthResponse(string Token, UserDto User);
 
 public record PagedResult<T>(List<T> Items, int Total, int Page, int PageSize);
 
+/// <summary>Just enough to draw a map marker and its popup.</summary>
+public record MapPinDto(
+    int Id,
+    string Name,
+    string Flag,
+    string CuisineName,
+    string Area,
+    string Suburb,
+    double Latitude,
+    double Longitude,
+    double? DistanceKm,
+    double? NativeRating,
+    double? OverallRating,
+    int ReviewCount);
+
 public record RestaurantSummaryDto(
     int Id,
     string Name,

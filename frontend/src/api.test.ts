@@ -53,6 +53,19 @@ describe('api.restaurants', () => {
   });
 });
 
+describe('api.mapPins', () => {
+  it('sends the same filters as the list, without paging', async () => {
+    const fetchMock = mockFetch(200, []);
+    await api.mapPins(filters);
+
+    const url = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost');
+    expect(url.pathname).toBe('/api/restaurants/map');
+    expect(url.searchParams.getAll('cuisines')).toEqual(['sichuan', 'japan']);
+    expect(url.searchParams.get('q')).toBe('laksa');
+    expect(url.searchParams.has('page')).toBe(false);
+  });
+});
+
 describe('want-to-try list', () => {
   it('saves with PUT and unsaves with DELETE, handling empty 204 responses', async () => {
     const fn = vi.fn().mockImplementation(() => Promise.resolve(new Response(null, { status: 204 })));
