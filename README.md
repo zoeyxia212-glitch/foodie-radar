@@ -46,6 +46,7 @@ Multi-source restaurant review aggregator with filters by cuisine/country, taste
 API additions:
 
 - `GET /api/restaurants?occasions=Date%20night&diets=Halal&savedOnly=true&beenOnly=true`
+- `GET /api/restaurants/map`: same filters, every match as a compact map pin
 - `GET /api/me/saved` → `{ want: [ids], been: [ids] }`; `PUT|DELETE /api/me/saved/{id}?list=want|been`
 - `GET /api/me/taste-profile`
 - `GET /api/dishes?q=laksa&lat=..&lon=..&sort=score|distance`

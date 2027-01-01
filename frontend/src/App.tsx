@@ -296,7 +296,7 @@ export default function App() {
             </div>
           ) : view === 'map' ? (
             <Suspense fallback={<div className="empty">Loading map…</div>}>
-              <MapView items={list} here={here} onOpen={setOpenId} />
+              <MapView filters={debounced} fallback={list} here={here} onOpen={setOpenId} />
             </Suspense>
           ) : (
             <div className="grid">
@@ -313,12 +313,11 @@ export default function App() {
             </div>
           )}
 
-          {list.length < total && (
+          {view === 'list' && list.length < total && (
             <div className="more">
               <button type="button" className="secondary" onClick={loadMore} disabled={loading}>
                 {loading ? 'Loading…' : `Load more (${total - list.length} left)`}
               </button>
-              {view === 'map' && <div className="muted small">The map shows loaded restaurants only</div>}
             </div>
           )}
         </main>

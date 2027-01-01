@@ -146,6 +146,12 @@ export interface RestaurantSummary {
   aspectRatings: Partial<Record<Aspect, AspectScore>>;
 }
 
+/** One map marker from /api/restaurants/map. */
+export type MapPin = Pick<
+  RestaurantSummary,
+  'id' | 'name' | 'flag' | 'cuisineName' | 'area' | 'suburb' | 'latitude' | 'longitude' | 'distanceKm' | 'nativeRating' | 'overallRating' | 'reviewCount'
+>;
+
 export interface Review {
   id: number;
   source: ReviewSource;

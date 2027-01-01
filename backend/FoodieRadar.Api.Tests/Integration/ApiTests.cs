@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using FoodieRadar.Api.Data;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FoodieRadar.Api.Tests.Integration;
 
@@ -95,6 +97,38 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var items = body.GetProperty("items").EnumerateArray().ToList();
         Assert.NotEmpty(items);
         Assert.All(items, i => Assert.Equal("sichuan", i.GetProperty("cuisine").GetString()));
+    }
+
+    [Fact]
+    public async Task Map_returns_matching_restaurants_that_have_coordinates()
+    {
+        // Seeded restaurants have no coordinates, so place one on the map first.
+        var id = await FirstRestaurantIdAsync("japan");
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var restaurant = db.Restaurants.Single(r => r.Id == id);
+            restaurant.Latitude = -36.87;
+            restaurant.Longitude = 174.77;
+            db.SaveChanges();
+        }
+
+        var japanese = (await Json(await _client.GetAsync("/api/restaurants/map?cuisines=japan"))).EnumerateArray().ToList();
+        var pin = Assert.Single(japanese);
+        Assert.Equal(id, pin.GetProperty("id").GetInt32());
+        Assert.Equal(-36.87, pin.GetProperty("latitude").GetDouble(), 5);
+
+        var korean = await Json(await _client.GetAsync("/api/restaurants/map?cuisines=korea"));
+        Assert.Equal(0, korean.GetArrayLength());
+    }
+
+    [Theory]
+    [InlineData("/api/restaurants?savedOnly=true")]
+    [InlineData("/api/restaurants/map?beenOnly=true")]
+    public async Task Personal_list_filters_require_login(string url)
+    {
+        var res = await _client.GetAsync(url);
+        Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
     }
 
     [Fact]

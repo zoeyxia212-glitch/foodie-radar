@@ -19,6 +19,38 @@ public class RestaurantsController(AppDbContext db, IReviewInsightService insigh
     [HttpGet]
     public async Task<ActionResult<PagedResult<RestaurantSummaryDto>>> List([FromQuery] RestaurantQuery query)
     {
+        if (NeedsLogin(query)) return Unauthorized();
+
+        var all = await SearchAsync(query);
+        var page = Math.Max(1, query.Page);
+        var size = Math.Clamp(query.PageSize, 1, MaxPageSize);
+        var items = all.Skip((page - 1) * size).Take(size).ToList();
+
+        return new PagedResult<RestaurantSummaryDto>(items, all.Count, page, size);
+    }
+
+    // GET /api/restaurants/map — same filters as the list, but every match in one small payload.
+    [HttpGet("map")]
+    public async Task<ActionResult<List<MapPinDto>>> Map([FromQuery] RestaurantQuery query)
+    {
+        if (NeedsLogin(query)) return Unauthorized();
+
+        var all = await SearchAsync(query);
+        return all
+            .Where(d => d.Latitude != null && d.Longitude != null)
+            .Select(d => new MapPinDto(
+                d.Id, d.Name, d.Flag, d.CuisineName, d.Area, d.Suburb, d.Latitude!.Value, d.Longitude!.Value,
+                d.DistanceKm, d.NativeRating, d.OverallRating, d.ReviewCount))
+            .ToList();
+    }
+
+    /// <summary>The saved and been filters only make sense for a logged-in user.</summary>
+    private bool NeedsLogin(RestaurantQuery query) =>
+        (query.SavedOnly || query.BeenOnly) && User.UserId() is null;
+
+    /// <summary>Applies the filters and sort order shared by the list and the map.</summary>
+    private async Task<List<RestaurantSummaryDto>> SearchAsync(RestaurantQuery query)
+    {
         IQueryable<Restaurant> q = db.Restaurants.AsNoTracking().Include(r => r.Reviews);
 
         if (query.Cuisines is { Length: > 0 } cuisines)
@@ -32,7 +64,6 @@ public class RestaurantsController(AppDbContext db, IReviewInsightService insigh
         if (query.SavedOnly || query.BeenOnly)
         {
             var uid = User.UserId();
-            if (uid is null) return Unauthorized();
             if (query.SavedOnly)
                 q = q.Where(r => db.SavedRestaurants.Any(s => s.UserId == uid && s.RestaurantId == r.Id && s.List == SavedLists.Want));
             if (query.BeenOnly)
@@ -77,12 +108,7 @@ public class RestaurantsController(AppDbContext db, IReviewInsightService insigh
                      .ThenByDescending(d => d.ReviewCount)
         };
 
-        var all = dtos.ToList();
-        var page = Math.Max(1, query.Page);
-        var size = Math.Clamp(query.PageSize, 1, MaxPageSize);
-        var items = all.Skip((page - 1) * size).Take(size).ToList();
-
-        return new PagedResult<RestaurantSummaryDto>(items, all.Count, page, size);
+        return dtos.ToList();
     }
 
     [HttpGet("{id:int}")]

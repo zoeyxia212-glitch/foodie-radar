@@ -8,6 +8,7 @@ import type {
   TasteProfile,
   Filters,
   LatLon,
+  MapPin,
   Meta,
   NewReview,
   Paged,
@@ -129,31 +130,39 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 const post = <T>(path: string, body?: unknown) =>
   request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
 
+function filterParams(f: Filters, here?: LatLon | null): URLSearchParams {
+  const p = new URLSearchParams();
+  f.cuisines.forEach((c) => p.append('cuisines', c));
+  f.tastes.forEach((t) => p.append('tastes', t));
+  f.areas.forEach((a) => p.append('areas', a));
+  f.occasions.forEach((o) => p.append('occasions', o));
+  f.diets.forEach((d) => p.append('diets', d));
+  if (f.minSpice > 0) p.set('minSpice', String(f.minSpice));
+  if (f.nativeOnly) p.set('nativeOnly', 'true');
+  if (f.hasReviews) p.set('hasReviews', 'true');
+  if (f.savedOnly) p.set('savedOnly', 'true');
+  if (f.beenOnly) p.set('beenOnly', 'true');
+  if (f.q.trim()) p.set('q', f.q.trim());
+  if (here) {
+    p.set('lat', here.lat.toFixed(5));
+    p.set('lon', here.lon.toFixed(5));
+  }
+  p.set('sort', f.sort);
+  return p;
+}
+
 export const api = {
   meta: () => request<Meta>('/api/meta'),
 
   restaurants: (f: Filters, page: number, pageSize = PAGE_SIZE, here?: LatLon | null) => {
-    const p = new URLSearchParams();
-    f.cuisines.forEach((c) => p.append('cuisines', c));
-    f.tastes.forEach((t) => p.append('tastes', t));
-    f.areas.forEach((a) => p.append('areas', a));
-    f.occasions.forEach((o) => p.append('occasions', o));
-    f.diets.forEach((d) => p.append('diets', d));
-    if (f.minSpice > 0) p.set('minSpice', String(f.minSpice));
-    if (f.nativeOnly) p.set('nativeOnly', 'true');
-    if (f.hasReviews) p.set('hasReviews', 'true');
-    if (f.savedOnly) p.set('savedOnly', 'true');
-    if (f.beenOnly) p.set('beenOnly', 'true');
-    if (f.q.trim()) p.set('q', f.q.trim());
-    if (here) {
-      p.set('lat', here.lat.toFixed(5));
-      p.set('lon', here.lon.toFixed(5));
-    }
-    p.set('sort', f.sort);
+    const p = filterParams(f, here);
     p.set('page', String(page));
     p.set('pageSize', String(pageSize));
     return request<Paged<RestaurantSummary>>(`/api/restaurants?${p}`);
   },
+
+  /** Every match at once, for the map. */
+  mapPins: (f: Filters, here?: LatLon | null) => request<MapPin[]>(`/api/restaurants/map?${filterParams(f, here)}`),
 
   restaurant: (id: number) => request<RestaurantDetail>(`/api/restaurants/${id}`),
 
